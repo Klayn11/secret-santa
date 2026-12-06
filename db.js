@@ -5,7 +5,7 @@
 // Зачем так: Vercel не хранит файлы между запросами, поэтому там база должна жить отдельно.
 const path = require('node:path');
 
-const URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+const URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.STORAGE_URL;
 
 // Таблицы. Отличия двух баз: в Postgres счётчик id — SERIAL, а большие числа (время в мс) — BIGINT.
 const schema = pg => `
