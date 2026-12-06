@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тайный Санта</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbf6f1,#160b0d);--card:light-dark(#ffffff,#24141a);--ink:light-dark(#22161a,#f6ece6);
+--mute:light-dark(#6f5d61,#bba6a9);--line:light-dark(#ecdcd6,#3a2229);
+--red:#a8102b;--red2:#7d0a1f;--pine:light-dark(#1f5c3f,#5fb98a);--gold:#f2b632;--field:light-dark(#fff,#1b0f13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Rubik,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.top{background:radial-gradient(circle at 80% 20%,#c4173a,var(--red) 45%,var(--red2));color:#fff;padding:clamp(28px,5vw,56px) max(5vw,16px) clamp(64px,7vw,96px);position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;background-image:radial-gradient(#ffffff33 1.5px,transparent 2px);background-size:34px 34px;pointer-events:none}
+.top .in{max-width:980px;margin:0 auto;display:flex;gap:24px;align-items:center;justify-content:space-between;position:relative;z-index:1}
+.top h1{font-size:clamp(32px,6vw,52px);font-weight:800}
+.top p{margin:12px 0 0;max-width:46ch;opacity:.92;font-size:17px}
+.top svg{width:clamp(110px,18vw,170px);flex:none}
+main{max-width:980px;margin:-48px auto 48px;padding:0 max(4vw,12px);position:relative;z-index:2}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{background:#ffffff26;color:#fff;border:1px solid #ffffff55}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);border-color:var(--card)}
+.card{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,32px);box-shadow:0 18px 40px -24px #5a0a1a66;border:1px solid var(--line)}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;padding:22px 0;border-top:1px dashed var(--line)}
+.step:first-child{border-top:0;padding-top:4px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 18px Unbounded,sans-serif}
+.step h2{font-size:21px;margin:8px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute);font-weight:500}
+input,select,textarea{width:100%;font:16px Rubik,sans-serif;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;margin-top:4px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
+button{font:500 15px Rubik,sans-serif;min-height:44px;padding:10px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--red)}
+.pri{background:var(--red);color:#fff;border-color:var(--red);font-weight:700;font-size:17px;padding:14px 26px}
+.pri:hover{background:var(--red2)}
+.ghost{background:none;border:0;color:var(--mute);padding:8px 10px}
+.ghost:hover{color:var(--red)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 44px;gap:8px;align-items:center;margin-bottom:8px}
+.row input{margin:0}
+.row .x{padding:0;width:44px;font-size:20px;line-height:1}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:light-dark(#fbeef0,#3a1a22);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px}
+.chip button{min-height:30px;width:30px;padding:0;border:0;background:none}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.err{color:var(--red);font-weight:500;margin:12px 0 0;min-height:1em}
+.go{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:18px;border-top:1px dashed var(--line)}
+.res{margin-top:22px}
+.res h2{font-size:24px;margin-bottom:6px}
+.p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.p b{font-size:17px}
+.p .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.p small{display:block;color:var(--mute);font-family:ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+details{margin-top:16px}summary{cursor:pointer;color:var(--mute);min-height:44px;display:flex;align-items:center}
+.pairs{list-style:none;padding:0;margin:4px 0 0;columns:2 220px}
+.pairs li{padding:4px 0;break-inside:avoid}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;transition:transform .25s;z-index:9}
+.toast.on{transform:translate(-50%,0)}
+.reveal{text-align:center}
+.reveal h2{font-size:clamp(24px,4vw,34px)}
+.box{width:min(260px,70vw);margin:18px auto 6px;cursor:pointer;display:block;background:none;border:0;padding:0}
+.box .lid{transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-origin:50% 100%}
+.box.open .lid{transform:translateY(-46px) rotate(-12deg)}
+.who{font:800 clamp(32px,7vw,52px) Unbounded,sans-serif;color:var(--red);margin:4px 0 10px;opacity:0;transform:scale(.8);transition:.5s .3s}
+.open-state .who{opacity:1;transform:none}
+.tag{display:inline-block;text-align:left;background:light-dark(#fff8e6,#2c2110);border:1.5px dashed var(--gold);border-radius:12px;padding:14px 18px;max-width:440px;margin-top:8px}
+.tag dt{font-size:13px;color:var(--mute)}.tag dd{margin:0 0 8px;font-weight:500}
+.hide{display:none!important}
+.sample{font-size:13px;color:var(--mute);margin:0 0 10px}
+@media(max-width:600px){.top svg{display:none}.row{grid-template-columns:minmax(0,1fr) 44px}.row .w{grid-column:1/2}.row .x{grid-row:1/3;grid-column:2}.ex{grid-template-columns:minmax(0,1fr)}.p{grid-template-columns:minmax(0,1fr)}.p .acts{justify-content:flex-start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div><h1>Тайный Санта</h1><p>Соберите друзей, нажмите одну кнопку — каждый получит личную ссылку и узнает, кому дарит подарок. Никто, даже организатор, не видит пары без спойлера.</p></div>
+  <svg viewBox="0 0 160 160" aria-hidden="true"><ellipse cx="80" cy="148" rx="58" ry="8" fill="#0003"/><rect x="26" y="68" width="108" height="78" rx="6" fill="#fff"/><rect x="26" y="68" width="108" height="78" rx="6" fill="url(#g1)"/><rect x="71" y="68" width="18" height="78" fill="#f2b632"/><rect x="18" y="50" width="124" height="24" rx="6" fill="#fff"/><rect x="71" y="50" width="18" height="24" fill="#f2b632"/><path d="M80 50c-8-24-38-26-34-8 3 11 26 9 34 8zm0 0c8-24 38-26 34-8-3 11-26 9-34 8z" fill="#f2b632" stroke="#c98d12" stroke-width="2"/><defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#e9d6d0" stop-opacity=".7"/></linearGradient></defs></svg>
+</div></header>
+
+<main>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" aria-selected="true" data-v="org" id="t-org">Я организатор</button>
+    <button role="tab" aria-selected="false" data-v="code" id="t-code">У меня есть код</button>
+  </div>
+
+  <section class="card" id="v-org">
+    <p class="sample" id="sampleNote">Заполнено примером — замените на своих участников.</p>
+    <div class="step"><div class="num">1</div><div>
+      <h2>Событие</h2>
+      <div class="grid">
+        <label>Название<input id="ev" maxlength="60"></label>
+        <label>Бюджет подарка<input id="bud" maxlength="30" placeholder="например, до 1500 ₽"></label>
+        <label>Дата обмена<input id="date" type="date"></label>
+      </div>
+    </div></div>
+
+    <div class="step"><div class="num">2</div><div>
+      <h2>Участники</h2>
+      <div id="people"></div>
+      <button id="add">+ Добавить участника</button>
+      <p class="hint">Нужно минимум 3 человека. Пожелания увидит только тот, кто дарит.</p>
+    </div></div>
+
+    <div class="step"><div class="num">3</div><div>
+      <h2>Кто не дарит кому</h2>
+      <div class="ex">
+        <label>Этот человек<select id="exA"></select></label>
+        <label>не дарит<select id="exB"></select></label>
+        <button id="exAdd">Добавить</button>
+      </div>
+      <div class="chips" id="exList"></div>
+      <p class="hint">Например, пары или те, кто и так обменивается подарками. Запрет работает в обе стороны.</p>
+    </div></div>
+
+    <div class="go">
+      <button class="pri" id="draw">Провести жеребьёвку</button>
+      <button class="ghost" id="reset">Очистить всё</button>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+
+    <div class="res hide" id="res">
+      <h2>Готово! Разошлите ссылки</h2>
+      <p class="hint">Отправьте каждому его личную ссылку или код. Открыв её, человек увидит только своего подопечного.</p>
+      <label style="margin:14px 0 6px">Адрес этой страницы (вставьте после публикации, чтобы ссылки были кликабельными)
+        <input id="base" placeholder="https://…"></label>
+      <div id="list"></div>
+      <details><summary>Показать все пары (спойлер для организатора)</summary><ul class="pairs" id="pairs"></ul></details>
+    </div>
+  </section>
+
+  <section class="card hide" id="v-code">
+    <div class="reveal" id="enter">
+      <h2>Узнай своего подопечного</h2>
+      <p class="hint">Вставьте код или ссылку, которую прислал организатор.</p>
+      <div style="display:flex;gap:8px;max-width:520px;margin:16px auto 0;flex-wrap:wrap">
+        <input id="codeIn" style="flex:1 1 240px;margin:0" placeholder="s-3f9a…">
+        <button class="pri" id="codeGo">Открыть</button>
+      </div>
+      <p class="err" id="codeErr"></p>
+    </div>
+    <div class="reveal hide" id="gift">
+      <h2 id="hello"></h2>
+      <p class="hint" id="evName"></p>
+      <button class="box" id="box" aria-label="Открыть подарок">
+        <svg viewBox="0 0 200 190"><ellipse cx="100" cy="180" rx="74" ry="8" fill="#0002"/>
+          <rect x="30" y="80" width="140" height="96" rx="8" fill="#a8102b"/><rect x="30" y="80" width="40" height="96" fill="#0001"/><rect x="90" y="80" width="20" height="96" fill="#f2b632"/>
+          <g class="lid"><rect x="20" y="58" width="160" height="28" rx="7" fill="#c4173a"/><rect x="90" y="58" width="20" height="28" fill="#f2b632"/>
+          <path d="M100 58c-10-30-48-32-42-10 4 13 32 11 42 10zm0 0c10-30 48-32 42-10-4 13-32 11-42 10z" fill="#f2b632" stroke="#c98d12" stroke-width="2"/></g></svg>
+      </button>
+      <p class="hint" id="tap">Нажмите на коробку</p>
+      <div class="who" id="who"></div>
+      <dl class="tag hide" id="tag"></dl>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='santa-mvp-v1';
+const SAMPLE={ev:'Новый год в офисе',bud:'до 1500 ₽',date:'2026-12-26',
+  people:[{n:'Аня',w:'Книга или настолка'},{n:'Борис',w:'Что-нибудь для кофе'},{n:'Вика',w:'Тёплые носки, люблю смешные'},{n:'Гоша',w:'Без сладкого, пожалуйста'},{n:'Даша',w:''}],
+  ex:[[0,1]],pairs:null};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const isSample=!S;
+if(!S)S=JSON.parse(JSON.stringify(SAMPLE));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const K=[83,97,110,116,97,50,54];
+const enc=o=>{const b=new TextEncoder().encode(JSON.stringify(o));return 's-'+[...b].map((x,i)=>(x^K[i%K.length]).toString(16).padStart(2,'0')).join('')};
+const dec=s=>{const m=String(s).match(/s-([0-9a-f]+)/i);if(!m||m[1].length%2)return null;
+  const b=new Uint8Array(m[1].match(/../g).map((h,i)=>parseInt(h,16)^K[i%K.length]));
+  try{return JSON.parse(new TextDecoder().decode(b))}catch(e){return null}};
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800)}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('Скопировано')}catch(e){toast('Не удалось скопировать — выделите текст вручную')}}
+
+function renderPeople(){
+  $('people').innerHTML=S.people.map((p,i)=>`<div class="row">
+    <input data-i="${i}" data-k="n" value="${esc(p.n)}" placeholder="Имя" aria-label="Имя участника ${i+1}" maxlength="40">
+    <input class="w" data-i="${i}" data-k="w" value="${esc(p.w)}" placeholder="Пожелание (необязательно)" aria-label="Пожелание" maxlength="120">
+    <button class="x ghost" data-del="${i}" aria-label="Удалить">×</button></div>`).join('');
+  renderEx();
+}
+function renderEx(){
+  const opts=S.people.map((p,i)=>`<option value="${i}">${esc(p.n||'Участник '+(i+1))}</option>`).join('');
+  $('exA').innerHTML=opts;$('exB').innerHTML=opts;if(S.people.length>1)$('exB').value='1';
+  S.ex=S.ex.filter(([a,b])=>a<S.people.length&&b<S.people.length);
+  $('exList').innerHTML=S.ex.length?S.ex.map(([a,b],i)=>`<span class="chip">${esc(S.people[a].n)} ⇄ ${esc(S.people[b].n)}<button data-exdel="${i}" aria-label="Убрать запрет">×</button></span>`).join(''):'<span class="hint">Запретов нет</span>';
+}
+function renderRes(){
+  if(!S.pairs){$('res').classList.add('hide');return}
+  $('res').classList.remove('hide');
+  const base=$('base').value.trim().replace(/#.*$/,'');
+  $('list').innerHTML=S.pairs.map((r,g)=>{const c=enc({e:S.ev,g:S.people[g].n,r:S.people[r].n,w:S.people[r].w,b:S.bud,d:S.date});
+    const link=base?base+'#'+c:c;
+    return `<div class="p"><div><b>${esc(S.people[g].n)}</b><small>${esc(link.length>70?link.slice(0,70)+'…':link)}</small></div>
+    <div class="acts"><button data-copy="${esc(link)}">Копировать ${base?'ссылку':'код'}</button>
+    <button data-msg="${g}" data-link="${esc(link)}">Сообщение</button></div></div>`}).join('');
+  $('pairs').innerHTML=S.pairs.map((r,g)=>`<li>${esc(S.people[g].n)} → <b>${esc(S.people[r].n)}</b></li>`).join('');
+}
+function fill(){$('ev').value=S.ev;$('bud').value=S.bud;$('date').value=S.date;$('base').value=S.base||'';$('sampleNote').classList.toggle('hide',!isSample);renderPeople();renderRes()}
+
+/* --- жеребьёвка --- */
+function draw(){
+  const err=$('err');err.textContent='';
+  const names=S.people.map(p=>p.n.trim());
+  if(names.filter(Boolean).length!==names.length)return err.textContent='У каждого участника должно быть имя.';
+  if(names.length<3)return err.textContent='Нужно минимум 3 участника.';
+  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return err.textContent='Имена повторяются — добавьте фамилию или инициал.';
+  const bad=new Set(S.ex.flatMap(([a,b])=>[a+'-'+b,b+'-'+a]));
+  const n=names.length;
+  for(let t=0;t<5000;t++){
+    const o=[...Array(n).keys()];
+    for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}
+    const p=Array(n);let ok=true;
+    for(let i=0;i<n;i++){const g=o[i],r=o[(i+1)%n];if(bad.has(g+'-'+r)){ok=false;break}p[g]=r}
+    if(ok){S.pairs=p;save();renderRes();$('res').scrollIntoView({behavior:'smooth',block:'start'});toast('Жеребьёвка проведена');return}
+  }
+  err.textContent='С такими запретами жеребьёвка невозможна. Уберите часть запретов или добавьте участников.';
+}
+
+/* --- экран участника --- */
+function showGift(o){
+  $('enter').classList.add('hide');$('gift').classList.remove('hide');
+  $('hello').textContent=`${o.g}, привет!`;
+  $('evName').textContent=o.e||'Тайный Санта';
+  $('who').textContent=o.r;
+  const rows=[['Ты даришь подарок',o.r],['Пожелание',o.w||'Не указано — включай фантазию'],['Бюджет',o.b],['Дата обмена',o.d?new Date(o.d+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'']].filter(r=>r[1]);
+  $('tag').innerHTML=rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+}
+function openBox(){$('box').classList.add('open');$('gift').classList.add('open-state');$('tap').classList.add('hide');$('tag').classList.remove('hide')}
+function setView(v){for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
+  $('v-org').classList.toggle('hide',v!=='org');$('v-code').classList.toggle('hide',v!=='code')}
+function fromHash(){const o=dec(location.hash);if(o&&o.g&&o.r){setView('code');showGift(o);return true}return false}
+
+/* --- события --- */
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+for(const k of['ev','bud','date'])$(k).addEventListener('input',e=>{S[k]=e.target.value;save();renderRes()});
+$('base').addEventListener('input',e=>{S.base=e.target.value;save();renderRes()});
+$('people').addEventListener('input',e=>{const t=e.target;if(t.dataset.i==null)return;S.people[t.dataset.i][t.dataset.k]=t.value;
+  if(S.pairs){S.pairs=null;renderRes()}save();if(t.dataset.k==='n')renderEx()});
+$('people').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(!d)return;const i=+d.dataset.del;
+  S.people.splice(i,1);S.ex=S.ex.filter(x=>!x.includes(i)).map(x=>x.map(v=>v>i?v-1:v));S.pairs=null;save();renderPeople();renderRes()});
+$('add').addEventListener('click',()=>{S.people.push({n:'',w:''});S.pairs=null;save();renderPeople();renderRes();
+  const ins=$('people').querySelectorAll('input[data-k=n]');ins[ins.length-1].focus()});
+$('exAdd').addEventListener('click',()=>{const a=+$('exA').value,b=+$('exB').value;
+  if(a===b)return toast('Выберите двух разных людей');
+  if(S.ex.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a)))return toast('Такой запрет уже есть');
+  S.ex.push([a,b]);S.pairs=null;save();renderEx();renderRes()});
+$('exList').addEventListener('click',e=>{const d=e.target.closest('[data-exdel]');if(!d)return;S.ex.splice(+d.dataset.exdel,1);S.pairs=null;save();renderEx();renderRes()});
+$('draw').addEventListener('click',draw);
+$('reset').addEventListener('click',()=>{S={ev:'',bud:'',date:'',people:[{n:'',w:''},{n:'',w:''},{n:'',w:''}],ex:[],pairs:null};save();$('sampleNote').classList.add('hide');fill()});
+$('list').addEventListener('click',e=>{const c=e.target.closest('[data-copy]');if(c)return copy(c.dataset.copy);
+  const m=e.target.closest('[data-msg]');if(!m)return;const g=S.people[+m.dataset.msg].n;const link=m.dataset.link;
+  copy(`${g}, привет! 🎁 Жеребьёвка «${S.ev||'Тайный Санта'}» проведена.\n${link.startsWith('http')?'Открой ссылку, чтобы узнать, кому ты даришь подарок:\n'+link:'Открой страницу Тайного Санты, вкладку «У меня есть код», и вставь:\n'+link}`)});
+$('codeGo').addEventListener('click',()=>{const o=dec($('codeIn').value);if(!o||!o.g)return $('codeErr').textContent='Код не распознан. Проверьте, что скопировали его целиком.';$('codeErr').textContent='';showGift(o)});
+$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('codeGo').click()});
+$('box').addEventListener('click',openBox);
+window.addEventListener('hashchange',fromHash);
+
+fill();fromHash();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "secret-santa",
+  "version": "1.0.0",
+  "description": "Тайный Санта — анонимный обмен подарками",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "express": "^4.22.3",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}

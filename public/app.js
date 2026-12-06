@@ -1,0 +1,507 @@
+// app.js — «дирижёр» сайта: показывает нужный экран, общается с сервером,
+// говорит 3D-сцене (scene.js), что ей сейчас показывать.
+// Полный цикл: группа → участники → жеребьёвка → анонимный чат и статусы подарка → вручение → раскрытие.
+import * as Scene from './scene.js';
+import './flat.js'; // 2D-фон: снег
+import './garland.js'; // пышные ветки с игрушками и жёлтой гирляндой по бокам
+import { bunnySvg } from './mascot.js'; // кролик-талисман
+import { openGame, closeGame } from './game.js'; // мини-игра «Поймай подарки»
+import { globeSvg, bindGlobe } from './globe.js'; // снежный шар на главной
+import { presentSvg, bindPresent } from './present.js'; // подарок справа от шара
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const view = $('#view');
+const COLORS = ['#c8141f', '#1f7a4d', '#c98a1a', '#2a5d9f', '#7b2d8e', '#d9534f', '#0f7c7c'];
+
+let token = localStorage.getItem('ss-token');
+let me = JSON.parse(localStorage.getItem('ss-user') || 'null');
+let room = null, stream = null, config = { lan: null }, firstScreen = true, drawPlaying = false;
+let current = ''; // какой экран группы сейчас открыт: lobby | draw | cab | reveal
+
+// ---------- Связь с сервером ----------
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && token && url !== '/api/auth') logout(false);
+  if (!r.ok) throw new Error(data.error || 'Сервер не отвечает');
+  return data;
+}
+
+function toast(text) {
+  const t = $('#toast'); t.textContent = text; t.classList.add('on');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('on'), 2400);
+}
+function saveAuth(t, u) {
+  token = t; me = u;
+  localStorage.setItem('ss-token', t); localStorage.setItem('ss-user', JSON.stringify(u));
+  renderUser();
+}
+function logout(go = true) {
+  token = null; me = null;
+  localStorage.removeItem('ss-token'); localStorage.removeItem('ss-user');
+  renderUser(); closeStream();
+  if (go) { location.hash = ''; route(); }
+}
+function renderUser() {
+  const el = $('#user');
+  el.hidden = !me;
+  if (me) { el.innerHTML = `<span>${esc(me.name)}</span><button id="logout">Выйти</button>`; $('#logout').onclick = () => logout(); }
+}
+
+// ---------- Смена экрана ----------
+// 2D-экраны плавно сменяются. При переходе в жеребьёвку (3D) включается ёлка и пролетает санта.
+async function show(html, { mode = 'flat', top = false } = {}) {
+  const to3d = mode === 'draw', was3d = document.body.classList.contains('is3d');
+  const enter3d = to3d && !was3d;
+  if (!firstScreen) {
+    view.classList.add('out');
+    if (enter3d) { Scene.setActive(true); Scene.flyby(); }
+    await wait(enter3d ? 900 : 350);
+  }
+  firstScreen = false;
+  view.innerHTML = html;
+  view.classList.toggle('top', top);
+  document.body.classList.toggle('is3d', to3d);
+  Scene.setActive(to3d);
+  if (to3d) Scene.setMode('draw');
+  scrollTo(0, 0);
+  requestAnimationFrame(() => view.classList.remove('out'));
+}
+
+// ---------- Маршруты ----------
+function route() {
+  closeModal(); closeGame();
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h.startsWith('room-')) { closeStream(); current = ''; }
+  if (h === 'create') return needAuth(screenCreate);
+  if (h.startsWith('join-')) return needAuth(() => screenJoin(h.slice(5).toUpperCase()));
+  if (h.startsWith('room-')) return needAuth(() => screenRoom(h.slice(5).toUpperCase()));
+  screenHome();
+}
+const needAuth = next => (token ? next() : screenAuth(next));
+
+// ---------- Главная: огромный заголовок и снежный шар ----------
+async function screenHome() {
+  await show(`<section class="hero">
+    <h1 class="giant"><span class="g1">Тайный </span><span class="g2">Санта</span></h1>
+    ${globeSvg()}
+    <div class="hero-l">
+      <p>Пусть эта небольшая коробка принесёт тебе много поводов для улыбки в новом году</p>
+      <div class="stack"><button class="pri" id="create">Создать группу</button>
+      <form class="inline" id="codeForm"><input id="codeIn" maxlength="6" placeholder="Код" aria-label="Код группы" autocomplete="off"><button class="sec">Войти</button></form></div>
+    </div>
+    ${presentSvg()}
+  </section>`);
+  bindGlobe();
+  $('#create').onclick = () => (location.hash = 'create');
+  bindPresent();
+  $('#codeForm').onsubmit = e => {
+    e.preventDefault();
+    const c = $('#codeIn').value.trim().toUpperCase();
+    if (c.length < 4) return toast('Введи код из 6 символов');
+    location.hash = 'join-' + c;
+  };
+}
+
+function showHow() {
+  modal(`<h2>Как это работает</h2>
+    <ol class="how">
+      <li><b>1</b><div><strong>Создай группу</strong><span>Название и бюджет — бюджет видят все, его не забыть.</span></div></li>
+      <li><b>2</b><div><strong>Позови друзей</strong><span>По коду, ссылке или QR. Каждый пишет свой вишлист.</span></div></li>
+      <li><b>3</b><div><strong>Жеребьёвка</strong><span>Санта перемешивает имена, каждый выбирает коробку под ёлкой.</span></div></li>
+      <li><b>4</b><div><strong>Анонимный чат</strong><span>Спроси подопечного про размер или цвет — он не узнает, кто ты.</span></div></li>
+      <li><b>5</b><div><strong>Вручение</strong><span>Отмечай «купил» и «вручил». Когда все получат подарки, Санты раскроются.</span></div></li>
+    </ol>
+    <button class="pri" id="ok" style="margin-top:20px">Понятно</button>`);
+}
+
+// ---------- Регистрация и вход ----------
+async function screenAuth(next, register = true) {
+  await show(`<section class="screen">
+    <h1>${register ? 'Регистрация' : 'Вход'}</h1>
+    <p class="lead">${register ? 'Придумай имя и пароль — по ним будешь входить в игру.' : 'Введи имя и пароль, с которыми регистрировался.'}</p>
+    <form id="authForm">
+      <input id="name" maxlength="30" placeholder="Имя" aria-label="Имя" autocomplete="username" required>
+      <input id="pass" type="password" placeholder="Пароль" aria-label="Пароль" autocomplete="${register ? 'new-password' : 'current-password'}" required>
+      <p class="err" id="err" role="alert"></p>
+      <button class="pri" id="go">${register ? 'Создать аккаунт' : 'Войти'}</button>
+    </form>
+    <p class="switch">${register ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'} <button class="link" id="sw">${register ? 'Войти' : 'Зарегистрироваться'}</button></p>
+  </section>`);
+  $('#name').focus();
+  $('#sw').onclick = () => screenAuth(next, !register);
+  $('#authForm').onsubmit = async e => {
+    e.preventDefault();
+    $('#go').disabled = true; $('#err').textContent = '';
+    try {
+      const r = await api('POST', '/api/auth', { name: $('#name').value, password: $('#pass').value, mode: register ? 'register' : 'login' });
+      saveAuth(r.token, r.user);
+      toast(r.created ? `Аккаунт создан. Привет, ${r.user.name}!` : `С возвращением, ${r.user.name}!`);
+      next();
+    } catch (err) { $('#err').textContent = err.message; $('#go').disabled = false; }
+  };
+}
+
+// ---------- Создание группы: бюджет обязателен ----------
+async function screenCreate() {
+  await show(`<section class="screen">
+    <h1>Новая группа</h1>
+    <p class="lead">Ты организатор: собираешь людей и жмёшь «Начать». Дальше сайт всё сделает сам.</p>
+    <form id="f">
+      <input id="title" maxlength="60" placeholder="Название, например «Новый год в офисе»" aria-label="Название">
+      <input id="budget" maxlength="30" placeholder="Бюджет подарка, например до 1500 ₽" aria-label="Бюджет" required>
+      <label class="dlabel">Дата обмена подарками<input id="date" type="date" min="${today()}"></label>
+      <textarea id="wish" maxlength="300" placeholder="Твой вишлист — его увидит только твой Тайный Санта" aria-label="Вишлист"></textarea>
+      <p class="err" id="err" role="alert"></p>
+      <button class="pri" id="go">Открыть группу</button>
+    </form>
+  </section>`);
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); $('#go').disabled = true;
+    try {
+      const r = await api('POST', '/api/rooms', { title: $('#title').value, budget: $('#budget').value, date: $('#date').value, wish: $('#wish').value });
+      location.hash = 'room-' + r.code;
+    } catch (err) { $('#err').textContent = err.message; $('#go').disabled = false; }
+  };
+}
+
+async function screenJoin(code) {
+  let r;
+  try { r = await api('GET', '/api/rooms/' + code); } catch (err) { return screenError(err.message); }
+  if (r.me) return location.replace('#room-' + code);
+  if (r.status !== 'lobby') return screenError('В этой группе жеребьёвка уже прошла — войти нельзя.');
+  await show(`<section class="screen">
+    <h1>${esc(r.title)}</h1>
+    ${metaHtml(r)}
+    <p class="lead">Уже внутри: ${r.members.length}. Напиши вишлист — его увидит только тот, кто будет дарить тебе подарок.</p>
+    <form id="f">
+      <textarea id="wish" maxlength="300" placeholder="Книги, настолки, что-то тёплое…" aria-label="Вишлист"></textarea>
+      <p class="err" id="err" role="alert"></p>
+      <button class="pri" id="go">Войти в группу</button>
+    </form>
+  </section>`);
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { await api('POST', `/api/rooms/${code}/join`, { wish: $('#wish').value }); location.hash = 'room-' + code; }
+    catch (err) { $('#err').textContent = err.message; $('#go').disabled = false; }
+  };
+}
+
+async function screenError(text) {
+  await show(`<section class="screen"><h1>Упс</h1><p class="lead">${esc(text)}</p>
+    <div class="stack"><button class="pri" id="home">На главную</button></div></section>`);
+  $('#home').onclick = () => (location.hash = '');
+}
+
+// Группа: по статусу решаем, какой экран показать
+async function screenRoom(code) {
+  try { room = await api('GET', '/api/rooms/' + code); } catch (err) { return screenError(err.message); }
+  if (!room.me) return location.replace('#join-' + code);
+  openStream(code);
+  if (room.status === 'done') return screenReveal();
+  if (room.status === 'drawn') return room.me.box === null ? enterDraw() : screenCabinet();
+  current = 'lobby';
+  await show(lobbyHtml());
+  bindLobby();
+}
+
+// ---------- Сбор участников ----------
+const metaHtml = r => `<div class="meta">
+  <span>Организатор: <b>${esc(r.owner)}</b></span>
+  ${r.budget ? `<span>Бюджет: <b>${esc(r.budget)}</b></span>` : ''}
+  ${r.date ? `<span>Обмен: <b>${esc(fmtDate(r.date))}</b></span>` : ''}</div>`;
+// Дата: показываем «26 декабря» и сколько дней осталось. Сегодняшнюю дату берём по местному времени
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const daysLeft = d => Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
+const leftText = d => { const n = daysLeft(d); return n > 1 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : n === 1 ? 'завтра' : n === 0 ? 'сегодня!' : 'уже прошёл'; };
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+const shareLink = code => {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  return (local && config.lan ? config.lan : location.origin) + '/#join-' + code;
+};
+const avatar = m => `<span class="av" style="background:${COLORS[m.id % COLORS.length]}">${esc(m.name[0].toUpperCase())}</span>`;
+// Лидер мини-игры в группе — показываем под кнопкой «сыграть», чтобы было кого обгонять
+function leaderText() {
+  const top = room.members.filter(m => m.best > 0).sort((a, b) => b.best - a.best)[0];
+  return top ? `★ Рекорд группы: <b>${esc(top.name)}</b> — ${top.best} ${plural(top.best, 'очко', 'очка', 'очков')}` : 'Рекорда пока нет — стань первым!';
+}
+const peopleHtml = (withStatus = false) => room.members.map(m => `<li class="${m.id === room.me.id ? 'me' : ''} ${withStatus && m.received ? 'ok' : ''}">
+  ${avatar(m)}${esc(m.name)}${m.id === room.me.id ? ' (ты)' : ''}</li>`).join('');
+const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 участника' : 'Когда все соберутся — жми. Новые войти уже не смогут.');
+
+function lobbyHtml() {
+  const link = shareLink(room.code);
+  return `<section class="screen wide">
+    ${bunnySvg(room.members.length)}
+    <h1>${esc(room.title)}</h1>
+    ${metaHtml(room)}
+    <div class="caption">Код группы</div>
+    <div class="tiles" aria-label="Код группы ${esc(room.code)}">${[...room.code].map(c => `<span class="tile">${esc(c)}</span>`).join('')}</div>
+    <div class="invite">
+      <img src="/api/qr?text=${encodeURIComponent(link)}" alt="QR-код приглашения">
+      <div class="stack" style="width:auto;align-items:flex-start"><button class="sec" id="copy">Скопировать ссылку</button>
+      <p class="hint" style="text-align:left">Друзья наводят камеру телефона<br>на QR и сразу попадают в группу</p></div>
+    </div>
+    <div class="caption">Участники: <span id="count">${room.members.length}</span></div>
+    <ul class="people" id="people">${peopleHtml()}</ul>
+    <button class="sec playbtn" id="play">Пока ждём — сыграть в «Поймай подарки»</button>
+    <p class="hint leader" id="leader">${leaderText()}</p>
+    <details><summary>Мой вишлист</summary>
+      <textarea id="wish" maxlength="300" aria-label="Мой вишлист">${esc(room.me.wish)}</textarea><button id="saveWish" class="sec">Сохранить</button></details>
+    ${room.isOwner
+      ? `<div class="go"><button class="pri" id="start" ${room.members.length < 3 ? 'disabled' : ''}>Начать жеребьёвку</button>
+         <p class="hint" id="startHint">${startHint()}</p></div>`
+      : `<div class="wait"><span class="dots"><span></span><span></span><span></span></span>Ждём, когда организатор начнёт</div>`}
+  </section>`;
+}
+
+function bindLobby() {
+  $('#copy').onclick = () => copyText(shareLink(room.code));
+  // мини-игра знает, кто я, видит рейтинг группы и после партии отправляет очки на сервер
+  $('#play').onclick = () => openGame({
+    meId: room.me.id,
+    board: () => room.members,
+    submit: async score => { room = await api('POST', `/api/rooms/${room.code}/score`, { score }); return room.members; },
+  });
+  $('#saveWish').onclick = async () => {
+    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: $('#wish').value }); toast('Вишлист сохранён'); }
+    catch (err) { toast(err.message); }
+  };
+  const start = $('#start');
+  if (start) start.onclick = async () => {
+    start.disabled = true;
+    try { room = await api('POST', `/api/rooms/${room.code}/start`); enterDraw(); }
+    catch (err) { toast(err.message); start.disabled = false; }
+  };
+}
+
+async function copyText(text) {
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({ title: 'Тайный Санта', text: 'Заходи в нашу игру Тайный Санта:', url: text }); return; } catch {}
+  }
+  try { await navigator.clipboard.writeText(text); toast('Ссылка скопирована'); }
+  catch {
+    const i = document.createElement('input'); i.value = text; document.body.append(i); i.select();
+    document.execCommand('copy'); i.remove(); toast('Ссылка скопирована');
+  }
+}
+
+// ---------- Живые обновления: раз в 2,5 секунды спрашиваем сервер «что нового?» ----------
+// (на Vercel нельзя держать постоянное соединение, поэтому опрашиваем сами)
+// Перерисовываем экран только если ответ отличается от прошлого — иначе ничего не трогаем.
+function openStream(code) {
+  if (stream && stream.code === code) return;
+  closeStream();
+  stream = { code, last: JSON.stringify(room), timer: setInterval(poll, 2500) };
+}
+function closeStream() { if (stream) { clearInterval(stream.timer); stream = null; } }
+
+async function poll() {
+  if (!room || !stream || document.hidden || poll.busy) return; // вкладка свёрнута — не тратим запросы
+  poll.busy = true;
+  try {
+    const fresh = await api('GET', '/api/rooms/' + room.code);
+    const s = JSON.stringify(fresh);
+    if (stream && s !== stream.last) { stream.last = s; refresh(fresh); }
+  } catch {} finally { poll.busy = false; }
+}
+
+async function refresh(fresh) {
+  if (!room) return;
+  const was = room.status;
+  if (fresh) room = fresh;
+  else try { room = await api('GET', '/api/rooms/' + room.code); } catch { return; }
+  if (was === 'lobby' && room.status === 'drawn') return enterDraw();
+  if (room.status === 'done' && current !== 'reveal') return screenReveal();
+  if (current === 'lobby' && $('#people')) {
+    $('#people').innerHTML = peopleHtml();
+    $('#count').textContent = room.members.length;
+    if ($('#leader')) $('#leader').innerHTML = leaderText();
+    const bc = $('#bubbleCount'); // кролик показывает, сколько людей уже в игре
+    if (bc && bc.textContent !== String(room.members.length)) { bc.textContent = room.members.length; const b = bc.parentElement; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+    const s = $('#start');
+    if (s) { s.disabled = room.members.length < 3; $('#startHint').textContent = startHint(); }
+  }
+  if (current === 'draw' && !drawPlaying) updateDrawUI();
+  if (current === 'cab') updateCabinet();
+}
+
+// ---------- Жеребьёвка (3D): шапка → листочки → коробки под ёлкой ----------
+async function enterDraw() {
+  closeGame();
+  current = 'draw';
+  const n = room.members.length, seenKey = 'ss-seen-' + room.code;
+  await show(`<div class="banner big" id="banner">Санта перемешивает имена…</div>`, { mode: 'draw', top: true });
+  if (!localStorage.getItem(seenKey)) {
+    drawPlaying = true;
+    await Scene.playDraw(n);
+    localStorage.setItem(seenKey, '1');
+    drawPlaying = false;
+  } else Scene.showBoxes(n);
+  updateDrawUI();
+}
+
+function updateDrawUI() {
+  Scene.setPicks(room.members.filter(m => m.box !== null).map(m => ({ box: m.box, name: m.name, mine: m.id === room.me.id })));
+  const picked = room.members.filter(m => m.box !== null).length;
+  const b = $('#banner'); if (!b) return;
+  b.className = 'banner';
+  b.innerHTML = room.me.box === null
+    ? `<span>Выбери любую коробку под ёлкой · взяли ${picked} из ${room.members.length}</span>`
+    : `<span>Взяли ${picked} из ${room.members.length}</span><button id="mine">Мой подопечный</button><button id="toCab">К подарку →</button>`;
+  const m = $('#mine'); if (m) m.onclick = showResult;
+  const c = $('#toCab'); if (c) c.onclick = screenCabinet;
+}
+
+Scene.onBoxClick(async i => {
+  if (!room || room.status !== 'drawn' || drawPlaying) return;
+  if (room.me.box !== null) return i === room.me.box ? showResult() : toast('Ты уже выбрал свою коробку');
+  if (room.members.some(m => m.box === i)) return toast('Эту коробку уже взяли — выбери другую');
+  try {
+    room = await api('POST', `/api/rooms/${room.code}/pick`, { box: i });
+    await Scene.openBox(i);
+    updateDrawUI();
+    showResult();
+  } catch (err) { toast(err.message); refresh(); }
+});
+
+function showResult() {
+  const r = room.me.receiver; if (!r) return;
+  modal(`<div class="hint">Ты Тайный Санта для</div>
+    <div class="who">${esc(r.name)}</div>
+    <dl class="wish">
+      <dt>Вишлист</dt><dd>${r.wish ? esc(r.wish) : 'Вишлист пустой — спроси в анонимном чате'}</dd>
+      <dt>Бюджет</dt><dd>${esc(room.budget)}</dd>
+      ${room.date ? `<dt>Дата обмена</dt><dd>${esc(fmtDate(room.date))}, ${leftText(room.date)}</dd>` : ''}
+    </dl>
+    <button class="pri" id="ok">Дальше — к подарку</button>`, () => { if (current === 'draw') screenCabinet(); });
+}
+
+// ---------- Кабинет: путь подарка от покупки до вручения ----------
+const GIFT_STEPS = [['none', 'Выбираю'], ['bought', 'Купил'], ['given', 'Вручил']];
+const INCOMING = {
+  none: 'Твой Санта ещё выбирает подарок.',
+  bought: 'Твой Санта уже купил подарок!',
+  given: 'Санта говорит, что вручил подарок. Получил? Отметь ниже.',
+};
+const chatHtml = (list, empty) => list.length ? list.map(m => `<div class="msg ${m.mine ? 'mine' : ''}">${esc(m.text)}</div>`).join('') : `<p class="hint">${empty}</p>`;
+
+async function screenCabinet() {
+  closeModal();
+  current = 'cab';
+  const r = room.me.receiver;
+  await show(`<section class="screen wide">
+    <h1>${esc(room.title)}</h1>
+    ${metaHtml(room)}
+    <div class="cab">
+      <div class="panel">
+        <div class="kicker">Ты даришь подарок</div>
+        <h3>${esc(r.name)}</h3>
+        <div class="wishbox">${r.wish ? esc(r.wish) : 'Вишлист пустой — спроси в чате ниже'}</div>
+        <div class="budget">Бюджет<b>${esc(room.budget)}</b></div>
+        ${room.date ? `<div class="budget">Обмен ${leftText(room.date)}<b>${esc(fmtDate(room.date))}</b></div>` : ''}
+        <div class="kicker">Где сейчас подарок</div>
+        <div class="steps" id="giftSteps"></div>
+        <div class="kicker">Анонимный чат с ${esc(r.name)}</div>
+        <div class="chat" id="chatR"></div>
+        <form class="chatform" id="formR"><input id="inR" maxlength="500" placeholder="Например: какой у тебя размер?" aria-label="Сообщение подопечному"><button class="pri" aria-label="Отправить">→</button></form>
+      </div>
+      <div class="panel">
+        <div class="kicker">Тебе дарит</div>
+        <h3>Тайный Санта</h3>
+        <div class="status" id="incoming"></div>
+        <div id="recv"></div>
+        <div class="kicker">Чат с твоим Сантой</div>
+        <div class="chat" id="chatS"></div>
+        <form class="chatform" id="formS"><input id="inS" maxlength="500" placeholder="Ответь Санте" aria-label="Сообщение Санте"><button class="pri" aria-label="Отправить">→</button></form>
+        <p class="hint">Ты не знаешь, кто твой Санта. Имена раскроются, когда все получат подарки.</p>
+      </div>
+    </div>
+    <div class="progress"><div class="caption" id="progText"></div><div class="pbar"><i id="progBar"></i></div></div>
+    <ul class="people" id="people"></ul>
+    <button class="sec" id="tree" style="max-width:440px;margin-top:20px">Посмотреть ёлку</button>
+  </section>`);
+  updateCabinet();
+  $('#tree').onclick = enterDraw;
+  $('#formR').onsubmit = e => sendMsg(e, 'receiver', '#inR');
+  $('#formS').onsubmit = e => sendMsg(e, 'santa', '#inS');
+}
+
+// Обновляем только изменившиеся части, чтобы не сбивать то, что человек печатает
+function updateCabinet() {
+  if (!$('#giftSteps')) return;
+  const m = room.me;
+  $('#giftSteps').innerHTML = GIFT_STEPS.map(([k, t]) => `<button data-s="${k}" class="${m.gift === k ? 'on' : ''}">${t}</button>`).join('');
+  for (const b of document.querySelectorAll('#giftSteps button')) b.onclick = () => setGift(b.dataset.s);
+  $('#incoming').textContent = m.received ? 'Ты получил подарок. Спасибо Санте!' : INCOMING[m.santa?.gift || 'none'];
+  $('#recv').innerHTML = m.received ? '' : `<button class="pri" id="gotIt">Я получил подарок</button>`;
+  const got = $('#gotIt'); if (got) got.onclick = markReceived;
+  for (const [id, list, empty] of [['#chatR', m.toReceiver, 'Пока тихо. Спроси что-нибудь — подопечный увидит «Тайный Санта».'], ['#chatS', m.fromSanta, 'Санта ещё ничего не писал.']]) {
+    const el = $(id), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+    el.innerHTML = chatHtml(list, empty);
+    if (atBottom) el.scrollTop = el.scrollHeight;
+  }
+  const done = room.members.filter(x => x.received).length, n = room.members.length;
+  $('#progText').textContent = `Подарков вручено: ${done} из ${n}`;
+  $('#progBar').style.width = (done / n) * 100 + '%';
+  $('#people').innerHTML = peopleHtml(true);
+}
+
+async function setGift(status) {
+  try { room = await api('POST', `/api/rooms/${room.code}/gift`, { status }); updateCabinet(); toast(status === 'given' ? 'Отлично! Ждём, когда подопечный подтвердит' : 'Статус обновлён'); }
+  catch (err) { toast(err.message); }
+}
+async function markReceived() {
+  try { room = await api('POST', `/api/rooms/${room.code}/received`); room.status === 'done' ? screenReveal() : updateCabinet(); }
+  catch (err) { toast(err.message); }
+}
+async function sendMsg(e, to, input) {
+  e.preventDefault();
+  const el = $(input), text = el.value.trim(); if (!text) return;
+  el.value = '';
+  try { room = await api('POST', `/api/rooms/${room.code}/messages`, { to, text }); updateCabinet(); const c = $(to === 'receiver' ? '#chatR' : '#chatS'); c.scrollTop = c.scrollHeight; }
+  catch (err) { toast(err.message); el.value = text; }
+}
+
+// ---------- Финал: все получили подарки — Санты раскрываются ----------
+async function screenReveal() {
+  closeModal(); closeGame();
+  current = 'reveal';
+  await show(`<section class="screen wide">
+    ${globeSvg()}
+    <h1>Все подарки вручены</h1>
+    <p class="lead">Вот кто был чьим Тайным Сантой в группе «${esc(room.title)}». С праздником!</p>
+    <ul class="pairs">${room.reveal.map((p, i) => `<li style="animation-delay:${i * 0.12}s"><b>${esc(p.santa)}</b><span>дарил(а)</span><b>${esc(p.receiver)}</b></li>`).join('')}</ul>
+    <div class="stack" style="margin-top:24px"><button class="pri" id="again">Создать новую группу</button></div>
+  </section>`);
+  bindGlobe();
+  $('#again').onclick = () => (location.hash = 'create');
+}
+
+// ---------- Модальное окно ----------
+function modal(html, onClose) {
+  closeModal();
+  const el = document.createElement('div');
+  el.className = 'modal'; el.id = 'modal';
+  el.innerHTML = `<div class="tagc" role="dialog">${html}</div>`;
+  document.body.append(el);
+  el.onclick = e => { if (e.target === el || e.target.id === 'ok') { closeModal(); onClose && onClose(); } };
+}
+function closeModal() { $('#modal')?.remove(); }
+
+// ---------- Старт ----------
+Scene.init($('#scene'), $('#sleigh'), $('#labels'));
+$('#navHow').onclick = showHow;
+$('#navCode').onclick = () => { location.hash = ''; setTimeout(() => $('#codeIn')?.focus(), 500); };
+config = await api('GET', '/api/config').catch(() => config); // адрес в Wi-Fi для QR-кода
+if (token) await api('GET', '/api/me').then(r => saveAuth(token, r.user)).catch(() => {});
+renderUser();
+window.addEventListener('hashchange', route);
+route();

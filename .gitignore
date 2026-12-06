@@ -1,0 +1,4 @@
+node_modules/
+santa.db*
+.vercel
+.env*
