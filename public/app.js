@@ -50,7 +50,10 @@ function logout(go = true) {
 function renderUser() {
   const el = $('#user');
   el.hidden = !me;
-  if (me) { el.innerHTML = `<span>${esc(me.name)}</span><button id="logout">Выйти</button>`; $('#logout').onclick = () => logout(); }
+  if (me) {
+    el.innerHTML = `<a href="#my" class="myname" title="Мои группы">${esc(me.name)}</a><button id="logout">Выйти</button>`;
+    $('#logout').onclick = () => logout();
+  }
 }
 
 async function show(html, { mode = 'flat', top = false } = {}) {
@@ -79,6 +82,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h.startsWith('room-')) { closeStream(); current = ''; }
   if (h === 'create') return needAuth(screenCreate);
+  if (h === 'my') return needAuth(screenMy);
   if (h.startsWith('join-')) return needAuth(() => screenJoin(h.slice(5).toUpperCase()));
   if (h.startsWith('room-')) return needAuth(() => screenRoom(h.slice(5).toUpperCase()));
   screenHome();
@@ -92,12 +96,14 @@ async function screenHome() {
     <div class="hero-l">
       <p>Пусть эта небольшая коробка принесёт тебе много поводов для улыбки в новом году</p>
       <div class="stack"><button class="pri" id="create">Создать группу</button>
+      <button class="sec" id="myBtn">Мои группы</button>
       <form class="inline" id="codeForm"><input id="codeIn" maxlength="6" placeholder="Код" aria-label="Код группы" autocomplete="off"><button class="sec">Войти</button></form></div>
     </div>
     ${presentSvg()}
   </section>`);
   bindGlobe();
   $('#create').onclick = () => (location.hash = 'create');
+  $('#myBtn').onclick = () => (location.hash = 'my');
   bindPresent();
   $('#codeForm').onsubmit = e => {
     e.preventDefault();
@@ -105,6 +111,34 @@ async function screenHome() {
     if (c.length < 4) return toast('Введи код из 6 символов');
     location.hash = 'join-' + c;
   };
+}
+
+function roomState(r) {
+  if (r.status === 'done') return ['done', 'Санты раскрыты'];
+  if (r.status === 'drawn') return r.picked ? ['drawn', 'Жеребьёвка прошла'] : ['act', 'Выбери коробку!'];
+  return ['lobby', 'Ждём участников'];
+}
+
+async function screenMy() {
+  let rooms;
+  try { ({ rooms } = await api('GET', '/api/my-rooms')); } catch (err) { return screenError(err.message); }
+  await show(`<section class="screen wide">
+    <h1>Мои группы</h1>
+    <p class="lead">${rooms.length ? `Привет, ${esc(me.name)}! Ты участвуешь в группах: ${rooms.length}. Нажми на карточку, чтобы открыть.` : 'Ты пока ни в одной группе. Создай свою или войди по коду от друзей.'}</p>
+    ${rooms.length ? `<div class="mygrid">${rooms.map(r => {
+      const [cls, label] = roomState(r);
+      return `<a class="mycard" href="#room-${esc(r.code)}">
+        <span class="mystate ${cls}">${label}</span>
+        <b>${esc(r.title)}</b>
+        <span class="mymeta">${r.date ? fmtDate(r.date) + ' · ' : ''}${esc(r.budget)}</span>
+        <span class="mymeta">${r.count} ${plural(r.count, 'участник', 'участника', 'участников')}${r.owner ? ' · ты организатор' : ''}</span>
+        <span class="mycode">код ${esc(r.code)}</span>
+      </a>`;
+    }).join('')}</div>` : ''}
+    <div class="stack" style="margin-top:26px"><button class="pri" id="create">Создать группу</button><button class="sec" id="home">На главную</button></div>
+  </section>`, { top: true });
+  $('#create').onclick = () => (location.hash = 'create');
+  $('#home').onclick = () => (location.hash = '');
 }
 
 function showHow() {

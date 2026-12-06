@@ -18,6 +18,9 @@ const q = {
   addRoom: (...a) => db.run('INSERT INTO rooms(code, owner_id, title, budget, date, created) VALUES(?, ?, ?, ?, ?, ?)', a),
   members: c => db.all(`SELECT m.user_id AS id, u.name, m.wish, m.box, m.receiver_id, m.gift, m.received, m.best, m.wish_at
                         FROM members m JOIN users u ON u.id = m.user_id WHERE m.room = ? ORDER BY m.joined`, [c]),
+  myRooms: u => db.all(`SELECT r.code, r.title, r.budget, r.date, r.status, r.owner_id, m.box,
+                          (SELECT COUNT(*) FROM members x WHERE x.room = r.code) AS n
+                        FROM members m JOIN rooms r ON r.code = m.room WHERE m.user_id = ? ORDER BY m.joined DESC`, [u]),
   join: (c, u, w) => db.run('INSERT INTO members(room, user_id, wish, joined) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING', [c, u, w, Date.now()]),
   setWish: (w, c, u) => db.run('UPDATE members SET wish = ? WHERE room = ? AND user_id = ?', [w, c, u]),
 
@@ -171,6 +174,14 @@ app.post('/api/auth', h(async (req, res) => {
 }));
 
 app.get('/api/me', auth, (req, res) => res.json({ user: req.user }));
+
+app.get('/api/my-rooms', auth, h(async (req, res) => {
+  const rows = await q.myRooms(req.user.id);
+  res.json({ rooms: rows.map(r => ({
+    code: r.code, title: r.title, budget: r.budget, date: r.date, status: r.status,
+    owner: r.owner_id === req.user.id, picked: r.box !== null && r.box !== undefined, count: Number(r.n),
+  })) });
+}));
 
 app.post('/api/rooms', auth, h(async (req, res) => {
   if (!clean(req.body.budget, 30)) return res.status(400).json({ error: 'Укажи бюджет — так никто его не забудет' });
