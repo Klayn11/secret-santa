@@ -7,7 +7,7 @@ const db = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
-app.use(express.json({ limit: '20kb' }));
+app.use(express.json({ limit: '2mb' })); // фото в вишлисте — до 4 сжатых картинок
 
 const q = {
   userByName: k => db.get('SELECT * FROM users WHERE name_key = ?', [k]),
@@ -53,6 +53,41 @@ const auth = h(async (req, res, next) => {
 
 const clean = (s, max) => String(s ?? '').trim().slice(0, max);
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без 0/O и 1/I, чтобы код не путали
+// ---------- Вишлист-доска ----------
+// В колонке wish лежит JSON-список карточек [{t, url, img}]. Старые вишлисты — просто текст, превращаем его в одну карточку.
+const parseWish = s => {
+  if (!s) return [];
+  if (s[0] === '[') { try { return JSON.parse(s); } catch {} }
+  return [{ t: s }];
+};
+const imgHash = d => crypto.createHash('sha256').update(d).digest('hex').slice(0, 16);
+// Проверяем, что прислал браузер: не больше 8 карточек и 4 фото, ссылки только http(s), фото — только картинки до ~200 КБ.
+// Уже сохранённое фото браузер присылает как адрес /api/img/... — находим его по хэшу среди старых карточек.
+function cleanWish(raw, old) {
+  if (typeof raw === 'string') return clean(raw, 300);
+  if (!Array.isArray(raw)) return '';
+  const prev = parseWish(old);
+  let photos = 0;
+  const out = raw.slice(0, 8).map(it => {
+    const t = clean(it?.t, 120);
+    let url = clean(it?.url, 500);
+    if (!/^https?:\/\/\S+$/i.test(url)) url = '';
+    let img = String(it?.img || '');
+    if (img.startsWith('/api/img/')) {
+      const h = (img.match(/[?&]h=([0-9a-f]+)/) || [])[1];
+      img = prev.find(p => p.img && imgHash(p.img) === h)?.img || '';
+    }
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 280000 || photos >= 4) img = '';
+    if (img) photos++;
+    return { t, url, img };
+  }).filter(it => it.t || it.url || it.img);
+  return out.length ? JSON.stringify(out) : '';
+}
+// Для браузера: вместо самой картинки отдаём её адрес — так комната, которую сайт опрашивает каждые 2,5 с, остаётся лёгкой
+const wishOut = (s, code, uid) => parseWish(s).map((it, i) => ({
+  t: it.t || '', url: it.url || '', img: it.img ? `/api/img/${code}/${uid}/${i}?h=${imgHash(it.img)}` : '',
+}));
+
 const newCode = () => Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 
 
@@ -64,7 +99,7 @@ async function roomView(code, uid) {
   let receiver = null, santa = null, toReceiver = [], fromSanta = [];
   if (me && me.box !== null && me.receiver_id) {
     const rc = ms.find(m => m.id === me.receiver_id);
-    receiver = { name: rc.name, wish: rc.wish, received: !!rc.received };
+    receiver = { name: rc.name, wish: wishOut(rc.wish, code, rc.id) };
   
     toReceiver = (await q.thread(code, uid, rc.id)).map(m => ({ mine: !!m.from_santa, text: m.text, at: m.created }));
   }
@@ -79,7 +114,7 @@ async function roomView(code, uid) {
     code: r.code, title: r.title, budget: r.budget, date: r.date, status: r.status,
     owner: r.owner_name, isOwner: r.owner_id === uid,
     members: ms.map(m => ({ id: m.id, name: m.name, hasWish: !!m.wish, box: m.box, received: !!m.received, bought: m.gift !== 'none', best: m.best || 0 })),
-    me: me ? { id: me.id, wish: me.wish, box: me.box, gift: me.gift, received: !!me.received, receiver, santa, toReceiver, fromSanta } : null,
+    me: me ? { id: me.id, wish: wishOut(me.wish, code, me.id), box: me.box, receiver, santa, toReceiver, fromSanta } : null,
 
     reveal: r.status === 'done' ? ms.map(m => ({ santa: m.name, receiver: ms.find(x => x.id === m.receiver_id)?.name })) : null,
   };
@@ -115,7 +150,7 @@ app.post('/api/rooms', auth, h(async (req, res) => {
   let code; do code = newCode(); while (await q.room(code));
   await q.addRoom(code, req.user.id, clean(req.body.title, 60) || 'Тайный Санта',
     clean(req.body.budget, 30), /^\d{4}-\d{2}-\d{2}$/.test(req.body.date) ? req.body.date : '', Date.now());
-  await q.join(code, req.user.id, clean(req.body.wish, 300));
+  await q.join(code, req.user.id, cleanWish(req.body.wish, ''));
   res.json(await roomView(code, req.user.id));
 }));
 
@@ -131,15 +166,27 @@ app.post('/api/rooms/:code/join', auth, h(async (req, res) => {
   const already = (await q.members(code)).some(m => m.id === req.user.id);
   if (!already && r.status !== 'lobby') return res.status(409).json({ error: 'Жеребьёвка уже прошла — войти нельзя.' });
   await q.join(code, req.user.id, '');
-  if (r.status === 'lobby') await q.setWish(clean(req.body.wish, 300), code, req.user.id);
+  if (r.status === 'lobby' && !already) await q.setWish(cleanWish(req.body.wish, ''), code, req.user.id);
   res.json(await roomView(code, req.user.id));
 }));
 
 app.patch('/api/rooms/:code/me', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
   if (!r || r.status !== 'lobby') return res.status(409).json({ error: 'Вишлист можно менять только до жеребьёвки' });
-  await q.setWish(clean(req.body.wish, 300), code, req.user.id);
+  const old = (await q.members(code)).find(m => m.id === req.user.id);
+  if (!old) return res.status(403).json({ error: 'Ты не участник этой группы' });
+  await q.setWish(cleanWish(req.body.wish, old.wish), code, req.user.id);
   res.json(await roomView(code, req.user.id));
+}));
+
+// Фото из вишлиста. Картинку в <img> браузер грузит без токена, поэтому защищаем её хэшем в адресе:
+// угадать его нельзя, а знает его только тот, кому сервер показал этот вишлист.
+app.get('/api/img/:code/:uid/:i', h(async (req, res) => {
+  const m = (await q.members(req.params.code.toUpperCase())).find(x => String(x.id) === req.params.uid);
+  const img = m && parseWish(m.wish)[Number(req.params.i)]?.img;
+  if (!img || imgHash(img) !== req.query.h) return res.status(404).end();
+  const [, type, b64] = img.match(/^data:(image\/\w+);base64,(.*)$/);
+  res.set('Cache-Control', 'public, max-age=31536000, immutable').type(type).send(Buffer.from(b64, 'base64'));
 }));
 
 
@@ -183,6 +230,15 @@ app.post('/api/rooms/:code/gift', auth, h(async (req, res) => {
   res.json(await roomView(code, req.user.id));
 }));
 
+
+// Раскрыть Сант: организатор жмёт, когда все обменялись подарками
+app.post('/api/rooms/:code/reveal', auth, h(async (req, res) => {
+  const code = req.params.code.toUpperCase(), r = await q.room(code);
+  if (!r || r.status !== 'drawn') return res.status(409).json({ error: 'Сейчас раскрыть нельзя' });
+  if (r.owner_id !== req.user.id) return res.status(403).json({ error: 'Раскрыть может только организатор' });
+  await q.setStatus('done', code);
+  res.json(await roomView(code, req.user.id));
+}));
 
 app.post('/api/rooms/:code/received', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);

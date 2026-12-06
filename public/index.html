@@ -161,6 +161,34 @@ details .sec{margin-top:10px}
 .chat{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;padding-right:4px}
 .msg{max-width:85%;padding:8px 12px;border-radius:10px 10px 10px 3px;background:var(--paper2);font-size:15px;overflow-wrap:anywhere;align-self:flex-start}
 .msg.mine{align-self:flex-end;background:var(--green);color:var(--card);border-radius:10px 10px 3px 10px}
+/* Вишлист-доска: светлая «пробковая» доска, на ней приколотые кнопкой карточки-желания */
+.wishhead{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;margin-top:6px}
+.wishhead b{font:22px 'Yeseva One',serif;color:var(--red)}
+.wishhead span{font-size:14px;color:var(--mute)}
+.wboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px 14px;width:100%;padding:22px 16px 18px;background:#dcc59a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");border:2px solid var(--ink);border-radius:10px;box-shadow:inset 0 0 0 5px #c9a971,inset 0 0 0 6px #2b1a1240;text-align:left}
+.wboard.view{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));padding:20px 12px 14px}
+.wcard{position:relative;background:var(--card);border:1.5px solid var(--ink);border-radius:3px;padding:14px 10px 10px;box-shadow:3px 3px 0 #2b1a1238;transform:rotate(var(--r,0deg));display:flex;flex-direction:column;gap:8px;transition:transform .2s;min-width:0}
+.wcard::before{content:'';position:absolute;top:-8px;left:50%;width:15px;height:15px;margin-left:-7px;border-radius:50%;background:var(--red);border:1.5px solid var(--ink);box-shadow:1px 2px 0 #2b1a1260;z-index:1}
+.wcard:hover,.wcard:focus-within{transform:rotate(0) translateY(-2px)}
+.wcard p{margin:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.wcard img{width:100%;aspect-ratio:4/3;object-fit:cover;border:1.5px solid var(--ink);border-radius:2px;display:block}
+.wcard textarea,.wcard input{min-height:0;font-size:14px;padding:7px 9px;border-width:1.5px;border-radius:6px}
+.wcard textarea{min-height:58px;resize:none}
+.wcard input:focus,.wcard textarea:focus{box-shadow:2px 2px 0 var(--green)}
+.wpic{display:grid;place-items:center;height:64px;border:1.5px dashed var(--ink);border-radius:3px;color:var(--mute);cursor:pointer;font-size:14px;background:var(--paper)}
+.wpic:hover{background:var(--paper2);color:var(--ink)}
+.wpic.off{opacity:.45;cursor:not-allowed}
+.wphoto{position:relative}
+.wunpic{position:absolute;right:5px;bottom:5px;font-size:12px;padding:3px 8px;background:var(--card);border:1px solid var(--ink);border-radius:5px;color:var(--ink)}
+.wdel{position:absolute;top:-9px;right:-9px;width:24px;height:24px;border-radius:50%;background:var(--card);border:1.5px solid var(--ink);font-size:16px;line-height:1;color:var(--ink);z-index:2;display:grid;place-items:center;padding:0}
+.wdel:hover{background:var(--red);color:var(--card)}
+.wadd{align-items:center;justify-content:center;gap:4px;min-height:150px;border-style:dashed;background:#fbf4e3aa;box-shadow:none;font:34px/1 'Yeseva One',serif;color:var(--red);cursor:pointer}
+.wadd::before{display:none}
+.wadd span{font:14px Lora,serif;color:var(--ink)}
+.wlink{align-self:flex-start;max-width:100%;font-size:13px;color:var(--card);background:var(--green);border:1.5px solid var(--ink);border-radius:6px;padding:4px 10px;text-decoration:none;box-shadow:2px 2px 0 var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wlink:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+details.wishdet{max-width:560px}
+.wish dd .wboard{margin-top:6px}
 .chatform{flex-direction:row;gap:8px;max-width:none}
 .chatform input{min-height:46px;padding:10px 14px}
 .chatform button{flex:none;width:auto;padding:0 18px;min-height:46px}
