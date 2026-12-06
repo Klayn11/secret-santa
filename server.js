@@ -16,10 +16,12 @@ const q = {
   session: t => db.get('SELECT u.id, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', [t]),
   room: c => db.get('SELECT r.*, u.name AS owner_name FROM rooms r JOIN users u ON u.id = r.owner_id WHERE r.code = ?', [c]),
   addRoom: (...a) => db.run('INSERT INTO rooms(code, owner_id, title, budget, date, created) VALUES(?, ?, ?, ?, ?, ?)', a),
-  members: c => db.all(`SELECT m.user_id AS id, u.name, m.wish, m.box, m.receiver_id, m.gift, m.received, m.best
+  members: c => db.all(`SELECT m.user_id AS id, u.name, m.wish, m.box, m.receiver_id, m.gift, m.received, m.best, m.wish_at
                         FROM members m JOIN users u ON u.id = m.user_id WHERE m.room = ? ORDER BY m.joined`, [c]),
   join: (c, u, w) => db.run('INSERT INTO members(room, user_id, wish, joined) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING', [c, u, w, Date.now()]),
   setWish: (w, c, u) => db.run('UPDATE members SET wish = ? WHERE room = ? AND user_id = ?', [w, c, u]),
+  // после жеребьёвки ещё и запоминаем время правки — по нему Санта увидит пометку «Вишлист обновлён»
+  setWishLate: (w, c, u) => db.run('UPDATE members SET wish = ?, wish_at = ? WHERE room = ? AND user_id = ?', [w, Date.now(), c, u]),
   setStatus: (s, c) => db.run('UPDATE rooms SET status = ? WHERE code = ?', [s, c]),
   pick: (b, c, u) => db.run('UPDATE members SET box = ? WHERE room = ? AND user_id = ? AND box IS NULL', [b, c, u]),
   setGift: (g, c, u) => db.run('UPDATE members SET gift = ? WHERE room = ? AND user_id = ?', [g, c, u]),
@@ -99,7 +101,7 @@ async function roomView(code, uid) {
   let receiver = null, santa = null, toReceiver = [], fromSanta = [];
   if (me && me.box !== null && me.receiver_id) {
     const rc = ms.find(m => m.id === me.receiver_id);
-    receiver = { name: rc.name, wish: wishOut(rc.wish, code, rc.id) };
+    receiver = { name: rc.name, wish: wishOut(rc.wish, code, rc.id), updated: Number(rc.wish_at) || 0 };
   
     toReceiver = (await q.thread(code, uid, rc.id)).map(m => ({ mine: !!m.from_santa, text: m.text, at: m.created }));
   }
@@ -172,10 +174,12 @@ app.post('/api/rooms/:code/join', auth, h(async (req, res) => {
 
 app.patch('/api/rooms/:code/me', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
-  if (!r || r.status !== 'lobby') return res.status(409).json({ error: 'Вишлист можно менять только до жеребьёвки' });
+  if (!r || r.status === 'done') return res.status(409).json({ error: 'Санты уже раскрыты — вишлист больше не меняется' });
   const old = (await q.members(code)).find(m => m.id === req.user.id);
   if (!old) return res.status(403).json({ error: 'Ты не участник этой группы' });
-  await q.setWish(cleanWish(req.body.wish, old.wish), code, req.user.id);
+  const wish = cleanWish(req.body.wish, old.wish);
+  if (r.status === 'lobby') await q.setWish(wish, code, req.user.id);
+  else if (wish !== old.wish) await q.setWishLate(wish, code, req.user.id); // ничего не поменял — пометку не ставим
   res.json(await roomView(code, req.user.id));
 }));
 

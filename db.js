@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS rooms(
 CREATE TABLE IF NOT EXISTS members(
   room TEXT NOT NULL REFERENCES rooms(code), user_id INTEGER NOT NULL REFERENCES users(id),
   wish TEXT DEFAULT '', receiver_id INTEGER, box INTEGER, joined BIGINT,
-  gift TEXT DEFAULT 'none', received INTEGER DEFAULT 0, best INTEGER DEFAULT 0,
+  gift TEXT DEFAULT 'none', received INTEGER DEFAULT 0, best INTEGER DEFAULT 0, wish_at BIGINT DEFAULT 0,
   PRIMARY KEY(room, user_id));
 CREATE UNIQUE INDEX IF NOT EXISTS one_box_per_person ON members(room, box) WHERE box IS NOT NULL;
 CREATE TABLE IF NOT EXISTS messages(
@@ -40,6 +40,7 @@ if (URL) {
   const init = () => ready ||= (async () => {
     for (const s of schema(true).split(';').map(s => s.trim()).filter(Boolean)) await sql.query(s);
     await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS best INTEGER DEFAULT 0'); // рекорд в мини-игре (для старых баз)
+    await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS wish_at BIGINT DEFAULT 0'); // когда вишлист меняли после жеребьёвки
   })();
   db = {
     async all(s, p = []) { await init(); return (await sql.query(pgText(s), p)).map(fix); },
@@ -54,6 +55,7 @@ if (URL) {
   const file = new DatabaseSync(path.join(__dirname, 'santa.db'));
   file.exec('PRAGMA foreign_keys = ON;' + schema(false));
   try { file.exec('ALTER TABLE members ADD COLUMN best INTEGER DEFAULT 0'); } catch {} // рекорд в мини-игре: в старой базе колонки ещё нет
+  try { file.exec('ALTER TABLE members ADD COLUMN wish_at BIGINT DEFAULT 0'); } catch {} // когда вишлист меняли после жеребьёвки
   const prep = new Map(); // готовые запросы храним, чтобы не разбирать SQL каждый раз
   const st = s => prep.get(s) || prep.set(s, file.prepare(s)).get(s);
   db = {

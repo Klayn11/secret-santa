@@ -414,7 +414,7 @@ async function screenCabinet() {
       <div class="panel">
         <div class="kicker">Ты даришь подарок</div>
         <h3>${esc(r.name)}</h3>
-        ${wishViewHtml(r.wish, 'Вишлист пустой — спроси в чате ниже')}
+        <div id="rWish"></div>
         <div class="budget">Бюджет<b>${esc(room.budget)}</b></div>
         ${room.date ? `<div class="budget">Обмен ${leftText(room.date)}<b>${esc(fmtDate(room.date))}</b></div>` : ''}
         <div class="kicker">Анонимный чат с ${esc(r.name)}</div>
@@ -424,6 +424,9 @@ async function screenCabinet() {
       <div class="panel">
         <div class="kicker">Тебе дарит</div>
         <h3>Тайный Санта</h3>
+        <details class="wishdet"><summary>Мой вишлист — можно поменять</summary>
+          <div id="wishEd"></div><button id="saveWish" class="sec">Сохранить вишлист</button>
+          <p class="hint">Санта увидит изменения сразу, с пометкой «Вишлист обновлён».</p></details>
         <div class="kicker">Чат с твоим Сантой</div>
         <div class="chat" id="chatS"></div>
         <form class="chatform" id="formS"><input id="inS" maxlength="500" placeholder="Ответь Санте" aria-label="Сообщение Санте"><button class="pri" aria-label="Отправить">→</button></form>
@@ -436,7 +439,14 @@ async function screenCabinet() {
     <ul class="people" id="people"></ul>
     <button class="sec" id="tree" style="max-width:440px;margin-top:20px">Посмотреть ёлку</button>
   </section>`);
+  wishSeen = Number(localStorage.getItem('wseen-' + room.code) || 0); // когда я последний раз видел вишлист подопечного
+  wishKey = '';
   updateCabinet();
+  const myWish = mountWishEditor($('#wishEd'), room.me.wish);
+  $('#saveWish').onclick = async () => {
+    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: myWish.get() }); toast('Вишлист сохранён — Санта его уже видит'); }
+    catch (err) { toast(err.message); }
+  };
   $('#tree').onclick = enterDraw;
   const rv = $('#reveal');
   if (rv) rv.onclick = async () => {
@@ -447,10 +457,28 @@ async function screenCabinet() {
   $('#formS').onsubmit = e => sendMsg(e, 'santa', '#inS');
 }
 
+// Вишлист подопечного: перерисовываем, только если он правда поменялся (иначе фото мигали бы каждые 2,5 с).
+// Если подопечный правил вишлист после жеребьёвки — показываем пометку «Вишлист обновлён» со временем,
+// а если правка новая (я её ещё не видел) — пометка красная и всплывает подсказка.
+let wishSeen = 0, wishKey = '';
+const fmtWhen = t => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+function renderReceiverWish() {
+  const r = room.me.receiver, el = $('#rWish');
+  const key = JSON.stringify([r.wish, r.updated]);
+  if (!el || key === wishKey) return;
+  const fresh = r.updated > wishSeen;
+  if (wishKey && fresh) toast(`${r.name} обновил(а) вишлист`);
+  wishKey = key;
+  el.innerHTML = (r.updated ? `<div class="wnew ${fresh ? 'fresh' : ''}">✎ Вишлист обновлён · ${fmtWhen(r.updated)}</div>` : '')
+    + wishViewHtml(r.wish, 'Вишлист пустой — спроси в чате ниже');
+  if (r.updated) localStorage.setItem('wseen-' + room.code, r.updated); // в следующий раз эта правка уже не «новая»
+}
+
 // Обновляем только изменившиеся части, чтобы не сбивать то, что человек печатает
 function updateCabinet() {
   if (!$('#chatR')) return;
   const m = room.me;
+  renderReceiverWish();
   for (const [id, list, empty] of [['#chatR', m.toReceiver, 'Пока тихо. Спроси что-нибудь — подопечный увидит «Тайный Санта».'], ['#chatS', m.fromSanta, 'Санта ещё ничего не писал.']]) {
     const el = $(id), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     el.innerHTML = chatHtml(list, empty);

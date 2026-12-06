@@ -206,6 +206,12 @@ details .sec{margin-top:10px}
 .wlink{align-self:flex-start;max-width:100%;font-size:13px;color:var(--card);background:var(--green);border:1.5px solid var(--ink);border-radius:6px;padding:4px 10px;text-decoration:none;box-shadow:2px 2px 0 var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wlink:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
 details.wishdet{max-width:560px}
+/* Пометка «Вишлист обновлён»: обычная — спокойная зелёная, новая (ещё не видел) — красная и слегка пульсирует */
+.wnew{align-self:flex-start;font-size:13px;letter-spacing:.04em;color:var(--green);background:var(--paper);border:1.5px solid var(--green);border-radius:6px;padding:4px 10px}
+.wnew.fresh{color:var(--card);background:var(--red);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink);animation:wpulse 1.4s ease-in-out 3}
+@keyframes wpulse{50%{transform:scale(1.06)}}
+.panel details.wishdet{margin-top:0}
+.panel .wishdet .wboard{margin-top:8px}
 .wish dd .wboard{margin-top:6px}
 .chatform{flex-direction:row;gap:8px;max-width:none}
 .chatform input{min-height:46px;padding:10px 14px}
