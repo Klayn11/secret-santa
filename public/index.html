@@ -161,6 +161,24 @@ details .sec{margin-top:10px}
 .chat{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;padding-right:4px}
 .msg{max-width:85%;padding:8px 12px;border-radius:10px 10px 10px 3px;background:var(--paper2);font-size:15px;overflow-wrap:anywhere;align-self:flex-start}
 .msg.mine{align-self:flex-end;background:var(--green);color:var(--card);border-radius:10px 10px 3px 10px}
+/* Загрузка между страницами: карамельная полоска внизу, по ней едут сани (loader.js) */
+.loader{position:fixed;left:clamp(24px,8vw,140px);right:clamp(24px,8vw,140px);bottom:30px;z-index:60;pointer-events:none;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .3s}
+.loader.on{opacity:1;transform:none}
+.loader.done{opacity:0;transition:opacity .45s .25s}
+.loader .track{position:relative;height:16px}
+.loader .cane{position:absolute;inset:0;border:2px solid var(--ink);border-radius:999px;background:var(--card);overflow:hidden;box-shadow:3px 3px 0 #2b1a1240}
+.loader .cane i{position:absolute;inset:0 auto 0 0;width:calc(var(--p,0) * 100%);border-right:2px solid var(--ink);
+  background:repeating-linear-gradient(-45deg,var(--red) 0 9px,#fbf4e3 9px 18px);background-size:25.5px 25.5px;animation:caneRoll .6s linear infinite;transition:width .25s}
+.loader .cane i::after{content:'';position:absolute;left:0;right:0;top:2px;height:3px;border-radius:3px;background:#ffffff70}
+@keyframes caneRoll{to{background-position:25.5px 0}}
+.loader .sled{position:absolute;bottom:9px;left:calc(var(--p,0) * 100%);width:clamp(170px,22vw,250px);margin-left:calc(clamp(170px,22vw,250px) * -.82);transition:left .25s;animation:sledBob .32s ease-in-out infinite alternate}
+.loader.done .sled{left:calc(100% + 200px);transition:left .7s ease-in}
+.loader .sled svg{display:block;width:100%;height:auto;overflow:visible}
+.loader .leg{transform-box:fill-box;transform-origin:50% 0;animation:gallop .32s ease-in-out infinite alternate}
+.loader .leg.b{animation-direction:alternate-reverse}
+@keyframes gallop{from{transform:rotate(-28deg)}to{transform:rotate(24deg)}}
+@keyframes sledBob{to{transform:translateY(-3px) rotate(-1.5deg)}}
+@media (prefers-reduced-motion:reduce){.loader .cane i,.loader .sled,.loader .leg{animation:none}}
 /* Вишлист-доска: светлая «пробковая» доска, на ней приколотые кнопкой карточки-желания */
 .wishhead{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;margin-top:6px}
 .wishhead b{font:22px 'Yeseva One',serif;color:var(--red)}

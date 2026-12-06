@@ -8,6 +8,7 @@ import { bunnySvg } from './mascot.js'; // кролик-талисман
 import { openGame, closeGame } from './game.js'; // мини-игра «Поймай подарки»
 import { globeSvg, bindGlobe } from './globe.js'; // снежный шар на главной
 import { presentSvg, bindPresent } from './present.js'; // подарок справа от шара
+import * as Loader from './loader.js'; // загрузка: карамельная полоска с санями
 import { mountWishEditor, wishViewHtml } from './wishboard.js'; // вишлист-доска: карточки с текстом, ссылкой и фото
 
 const $ = s => document.querySelector(s);
@@ -61,8 +62,9 @@ async function show(html, { mode = 'flat', top = false } = {}) {
   const to3d = mode === 'draw', was3d = document.body.classList.contains('is3d');
   const enter3d = to3d && !was3d;
   if (!firstScreen) {
+    Loader.start(); // если переход начался не с маршрута (например, кабинет) — тоже показываем сани
     view.classList.add('out');
-    if (enter3d) { Scene.setActive(true); Scene.flyby(); }
+    if (enter3d) Scene.setActive(true);
     await wait(enter3d ? 900 : 350);
   }
   firstScreen = false;
@@ -73,10 +75,12 @@ async function show(html, { mode = 'flat', top = false } = {}) {
   if (to3d) Scene.setMode('draw');
   scrollTo(0, 0);
   requestAnimationFrame(() => view.classList.remove('out'));
+  Loader.done();
 }
 
 // ---------- Маршруты ----------
 function route() {
+  if (!firstScreen) Loader.start(); // сани поехали, пока грузим данные новой страницы
   closeModal(); closeGame();
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h.startsWith('room-')) { closeStream(); current = ''; }

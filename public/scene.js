@@ -247,9 +247,10 @@ function buildSnow() {
 // ---------- Шапка Санты (перевёрнута, как миска) и листочки ----------
 const HAT = new THREE.Vector3(-3.3, 0, 1.0);
 let hatGroup, hat;
-const hatTop = () => new THREE.Vector3(HAT.x, hat.position.y + 0.72, HAT.z);
+const HAT_SIZE = 0.6; // шапка поменьше, чтобы не спорила с ёлкой
+const hatTop = () => new THREE.Vector3(HAT.x, (hat.position.y + 0.72) * HAT_SIZE, HAT.z);
 function buildHat() {
-  hatGroup = new THREE.Group(); hatGroup.position.copy(HAT); scene.add(hatGroup);
+  hatGroup = new THREE.Group(); hatGroup.position.copy(HAT); hatGroup.scale.setScalar(HAT_SIZE); scene.add(hatGroup);
   hat = new THREE.Group(); hat.position.y = 1.0; hatGroup.add(hat);
   const geo = new THREE.ConeGeometry(0.72, 1.5, 40, 12, true);
   const pos = geo.attributes.position;
