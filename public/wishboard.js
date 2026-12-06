@@ -1,12 +1,8 @@
-// wishboard.js — вишлист в виде доски с карточками-желаниями.
-// Каждая карточка: что хочу (текст) + необязательная ссылка на товар + необязательное фото.
-// Так Санте не надо гадать «какую именно книгу» — можно просто открыть ссылку или посмотреть фото.
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const MAX_ITEMS = 8, MAX_PHOTOS = 4;
-const tilt = i => [-1.6, 1.2, -0.6, 1.8, -1.2, 0.8, -1.9, 1.4][i % 8]; // карточки чуть повёрнуты, как приколотые от руки
+const tilt = i => [-1.6, 1.2, -0.6, 1.8, -1.2, 0.8, -1.9, 1.4][i % 8];
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'ссылка'; } };
 
-// Фото с телефона весит мегабайты — уменьшаем до 520px по длинной стороне и сжимаем в JPEG (~30–60 КБ)
 async function shrink(file) {
   const img = await createImageBitmap(file);
   const k = Math.min(1, 520 / Math.max(img.width, img.height));
@@ -16,7 +12,6 @@ async function shrink(file) {
   return c.toDataURL('image/jpeg', 0.75);
 }
 
-// Просмотр (для Санты): только карточки, без полей ввода
 export function wishViewHtml(items, empty) {
   if (!items?.length) return `<div class="wishbox">${esc(empty)}</div>`;
   return `<div class="wboard view">${items.map((it, i) => `
@@ -27,10 +22,9 @@ export function wishViewHtml(items, empty) {
     </div>`).join('')}</div>`;
 }
 
-// Редактор: вешаем на пустой <div>, возвращаем get() — текущий список желаний для отправки на сервер
 export function mountWishEditor(el, items = []) {
   let list = items.map(it => ({ t: it.t || '', url: it.url || '', img: it.img || '' }));
-  if (!list.length) list.push({ t: '', url: '', img: '' }); // сразу одна пустая карточка — понятно, что делать
+  if (!list.length) list.push({ t: '', url: '', img: '' });
 
   const render = () => {
     const photos = list.filter(x => x.img).length;
@@ -47,7 +41,6 @@ export function mountWishEditor(el, items = []) {
     </div>`;
   };
 
-  // Печатаем — просто запоминаем, без перерисовки (иначе курсор будет прыгать)
   el.addEventListener('input', e => {
     const t = e.target;
     if (t.dataset.t !== undefined) list[t.dataset.t].t = t.value;
@@ -68,7 +61,7 @@ export function mountWishEditor(el, items = []) {
   render();
 
   return {
-    // пустые карточки не отправляем; ссылку без http:// дополняем сами
+
     get: () => list
       .map(it => ({ ...it, t: it.t.trim(), url: it.url && !/^https?:\/\//i.test(it.url) ? 'https://' + it.url : it.url }))
       .filter(it => it.t || it.url || it.img),

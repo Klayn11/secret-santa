@@ -7,16 +7,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Marck+Script&family=Lora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-/* Дизайн «ретро-открытка»: состаренная кремовая бумага с зерном, четыре «типографские» краски
-   (кирпично-красная, тёмно-зелёная, горчичная, чернильная), старинный шрифт с засечками,
-   рукописные поздравления, кнопки с жёсткой тенью — как оттиск штампа. Никаких свечений и градиентов.
-   Две части сайта: 2D-экраны (всё, кроме жеребьёвки) и 3D-ёлка (body.is3d). */
+
 :root{--paper:#f2e6cb;--paper2:#e6d3ab;--card:#fbf4e3;--ink:#2b1a12;--mute:#7a6450;--line:#2b1a1238;
   --red:#b3322b;--red2:#8e2420;--green:#2f5d46;--gold:#c9962f;--cream:#fbf4e3;--cream2:#e6d3ab}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;min-height:100%}
 body{font:17px/1.55 Lora,Georgia,serif;color:var(--ink);overflow-x:hidden;background-color:var(--paper);
-  /* бумага: мелкое зерно + крупные «пятна старения» + потемнение к краям */
+
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .1 0 0 0 0 .07 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .4 0 0 0 0 .2 0 0 0 .9 -.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)' opacity='.35'/%3E%3C/svg%3E"),
     radial-gradient(ellipse 75% 70% at 50% 45%,transparent 55%,#b8935a55 100%);
@@ -24,11 +21,10 @@ body{font:17px/1.55 Lora,Georgia,serif;color:var(--ink);overflow-x:hidden;backgr
 h1,h2,h3{font-family:'Yeseva One',Georgia,serif;font-weight:400;line-height:1;margin:0;text-wrap:balance;letter-spacing:.01em}
 .script{font-family:'Marck Script',cursive}
 
-/* фон 2D: «напечатанные» снежинки */
 #flat{position:fixed;inset:0;z-index:0;pointer-events:none}
 #snow{position:absolute;inset:0;width:100%;height:100%}
 body.is3d #flat,body.is3d .frame{display:none}
-/* двойная красная рамка по краю — как у старой открытки */
+
 .frame{position:fixed;inset:12px;border:2px solid var(--red);border-radius:6px;outline:1px solid var(--red);outline-offset:-9px;pointer-events:none;z-index:4}
 
 canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:none;z-index:0}
@@ -38,7 +34,6 @@ canvas#sleigh{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;
 .lbl{position:absolute;transform:translate(-50%,-100%);background:var(--card);color:var(--ink);font-size:13px;font-weight:700;padding:3px 9px;border-radius:6px;border:1.5px solid var(--ink);white-space:nowrap}
 .lbl.mine{background:var(--gold)}
 
-/* ---------- Навигация ---------- */
 .bar{position:absolute;top:12px;left:12px;right:12px;z-index:6;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:20px 30px;pointer-events:none}
 .bar>*{pointer-events:auto}
 .logo{font:20px 'Yeseva One',serif;color:var(--red);text-decoration:none;justify-self:start}
@@ -49,11 +44,10 @@ canvas#sleigh{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;
 .user{justify-self:end;display:flex;gap:8px;align-items:center;font-size:14px;border:1.5px solid var(--ink);padding:4px 4px 4px 14px;border-radius:8px;background:var(--card)}
 .user button{min-height:30px;padding:4px 12px;font-size:13px;background:var(--paper2);color:var(--ink);border:0;border-radius:6px;cursor:pointer}
 .user[hidden]{display:none}
-.bar{padding-left:calc(var(--ww) + 14px);padding-right:calc(var(--ww) + 14px)} /* логотип и меню не заезжают на ветки */
+.bar{padding-left:calc(var(--ww) + 14px);padding-right:calc(var(--ww) + 14px)}
 body.is3d .bar{top:0;left:0;right:0;padding:20px 30px}
 body.is3d .logo{color:var(--card)}
 
-/* ---------- Экраны ---------- */
 #view{position:relative;z-index:3;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:110px 30px 60px;pointer-events:none;transition:opacity .45s,transform .45s}
 #view.out{opacity:0;transform:translateY(14px)}
 .screen{pointer-events:auto;width:min(520px,100%);display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -68,7 +62,7 @@ textarea{min-height:96px;resize:vertical}
 input:focus,textarea:focus{outline:none;box-shadow:4px 4px 0 var(--green)}
 button{font:700 15px Lora,serif;cursor:pointer;border:0;transition:transform .12s,box-shadow .12s,background .2s;color:inherit}
 button:focus-visible{outline:2px dashed var(--red);outline-offset:4px}
-/* кнопки-«штампы»: жёсткая тень, при нажатии кнопка вдавливается */
+
 .pri{width:100%;min-height:56px;border-radius:10px;background:var(--red);color:var(--card);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);text-transform:uppercase;letter-spacing:.14em}
 .pri:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
 .pri:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
@@ -87,7 +81,6 @@ button:focus-visible{outline:2px dashed var(--red);outline-offset:4px}
 .hint{font-size:14px;color:var(--mute);margin:4px 0 0}
 .switch{margin-top:18px;color:var(--mute);font-size:16px}
 
-/* ---------- Главная: «Тайный» от руки + «САНТА» крупно, снежный шар, горка подарков ---------- */
 .hero{pointer-events:auto;width:min(1240px,100%);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;column-gap:24px}
 .giant{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;font-size:clamp(64px,13vw,230px);text-align:center;white-space:nowrap}
 .giant .g1{font:400 .42em/1 'Marck Script',cursive;color:var(--green);transform:rotate(-5deg) translateX(-1.2em);margin-bottom:-.12em;position:relative;z-index:1}
@@ -104,21 +97,19 @@ button:focus-visible{outline:2px dashed var(--red);outline-offset:4px}
 .hero-l p{margin:0 0 18px;font:27px/1.25 'Marck Script',cursive;color:var(--green)}
 .hero-l .stack{gap:12px}
 .hero-r{grid-column:3;grid-row:2;align-self:center;justify-self:end;display:flex;align-items:center;gap:14px;background:none;color:var(--ink);text-align:left}
-/* Горка подарков (present.js): занимает правую часть и подходит к шару, шевелится чуть-чуть */
+
 .pgift{justify-self:start;width:calc(100% + 70px);max-width:520px;margin-left:-70px;animation:psway 5s ease-in-out infinite;transform-origin:50% 92%}
 .pgift svg{display:block;width:100%;overflow:visible;filter:url(#rough) drop-shadow(5px 6px 0 #2b1a1222)}
 .pgift .tag{transform-box:fill-box;transform-origin:0 0;animation:tagw 3.6s ease-in-out infinite}
 @keyframes psway{0%,100%{transform:rotate(-1deg) translateY(0)}50%{transform:rotate(1deg) translateY(-3px)}}
 @keyframes tagw{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 
-/* «Как это работает» */
 .how{list-style:none;padding:0;margin:18px 0 0;text-align:left;display:grid;gap:14px}
 .how li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
 .how b{font:38px/1 'Yeseva One',serif;color:var(--red)}
 .how strong{display:block;color:var(--ink)}
 .how span{color:var(--mute);font-size:15px}
 
-/* ---------- Комната ожидания ---------- */
 .tiles{display:flex;gap:8px;justify-content:center;margin:6px 0 4px}
 .tile{position:relative;width:clamp(40px,8vw,56px);height:clamp(54px,11vw,74px);background:var(--card);color:var(--red);border:2px solid var(--ink);border-radius:8px;display:grid;place-items:center;font:clamp(28px,6vw,40px) 'Yeseva One',serif;box-shadow:3px 3px 0 var(--ink);animation:flip .5s backwards}
 .tile::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--line)}
@@ -147,7 +138,6 @@ details .sec{margin-top:10px}
 .go{width:100%;max-width:440px;margin-top:24px}
 .playbtn{margin-top:14px;max-width:440px}
 
-/* ---------- Кабинет после жеребьёвки ---------- */
 .cab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;width:100%;margin-top:26px;text-align:left}
 .panel{background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:5px 5px 0 #2b1a1230}
 .panel h3{font-size:30px;color:var(--red)}
@@ -161,7 +151,7 @@ details .sec{margin-top:10px}
 .chat{display:flex;flex-direction:column;gap:6px;max-height:210px;overflow-y:auto;padding-right:4px}
 .msg{max-width:85%;padding:8px 12px;border-radius:10px 10px 10px 3px;background:var(--paper2);font-size:15px;overflow-wrap:anywhere;align-self:flex-start}
 .msg.mine{align-self:flex-end;background:var(--green);color:var(--card);border-radius:10px 10px 3px 10px}
-/* Загрузка между страницами: карамельная полоска внизу, по ней едут сани (loader.js) */
+
 .loader{position:fixed;left:clamp(24px,8vw,140px);right:clamp(24px,8vw,140px);bottom:30px;z-index:60;pointer-events:none;opacity:0;transform:translateY(16px);transition:opacity .3s,transform .3s}
 .loader.on{opacity:1;transform:none}
 .loader.done{opacity:0;transition:opacity .45s .25s}
@@ -179,7 +169,7 @@ details .sec{margin-top:10px}
 @keyframes gallop{from{transform:rotate(-28deg)}to{transform:rotate(24deg)}}
 @keyframes sledBob{to{transform:translateY(-3px) rotate(-1.5deg)}}
 @media (prefers-reduced-motion:reduce){.loader .cane i,.loader .sled,.loader .leg{animation:none}}
-/* Вишлист-доска: светлая «пробковая» доска, на ней приколотые кнопкой карточки-желания */
+
 .wishhead{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%;margin-top:6px}
 .wishhead b{font:22px 'Yeseva One',serif;color:var(--red)}
 .wishhead span{font-size:14px;color:var(--mute)}
@@ -206,7 +196,7 @@ details .sec{margin-top:10px}
 .wlink{align-self:flex-start;max-width:100%;font-size:13px;color:var(--card);background:var(--green);border:1.5px solid var(--ink);border-radius:6px;padding:4px 10px;text-decoration:none;box-shadow:2px 2px 0 var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wlink:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
 details.wishdet{max-width:560px}
-/* Пометка «Вишлист обновлён»: обычная — спокойная зелёная, новая (ещё не видел) — красная и слегка пульсирует */
+
 .wnew{align-self:flex-start;font-size:13px;letter-spacing:.04em;color:var(--green);background:var(--paper);border:1.5px solid var(--green);border-radius:6px;padding:4px 10px}
 .wnew.fresh{color:var(--card);background:var(--red);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink);animation:wpulse 1.4s ease-in-out 3}
 @keyframes wpulse{50%{transform:scale(1.06)}}
@@ -224,14 +214,13 @@ details.wishdet{max-width:560px}
 .pairs li{display:flex;justify-content:space-between;gap:10px;padding:12px 18px;border:1.5px solid var(--ink);border-radius:8px;background:var(--card);animation:pop .5s backwards}
 .pairs b{font-weight:700}.pairs span{color:var(--mute);font-style:italic}
 
-/* ---------- 3D-часть: плашка сверху, бирка с результатом ---------- */
 #view.top{align-items:flex-start;padding-top:70px}
 .banner{pointer-events:auto;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:10px 12px 10px 22px;display:flex;gap:10px;align-items:center;box-shadow:4px 4px 0 var(--ink);font-weight:700;max-width:100%;flex-wrap:wrap;justify-content:center}
 .banner button{min-height:38px;padding:6px 16px;flex:none;border-radius:8px;background:var(--red);color:var(--card);border:1.5px solid var(--ink)}
 .banner.big{font:20px 'Yeseva One',serif;padding:14px 26px}
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#2b1a1270;animation:fade .4s}
 @keyframes fade{from{opacity:0}}
-/* открытка-окно: двойная красная рамка */
+
 .tagc{position:relative;width:min(440px,100%);background:var(--card);color:var(--ink);border:2px solid var(--red);outline:1px solid var(--red);outline-offset:-9px;border-radius:6px;padding:34px 28px 26px;text-align:center;animation:rise .6s cubic-bezier(.2,1.4,.4,1);max-height:90vh;overflow:auto;box-shadow:8px 8px 0 #2b1a1240}
 @keyframes rise{from{transform:translateY(60px) scale(.8);opacity:0}}
 .tagc::before{content:"✻";position:absolute;top:14px;left:50%;transform:translateX(-50%);color:var(--gold);font-size:18px;line-height:1}
@@ -244,7 +233,6 @@ details.wishdet{max-width:560px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,140px);background:var(--card);color:var(--ink);border:2px solid var(--ink);font-weight:700;padding:12px 20px;border-radius:10px;transition:transform .3s;z-index:60;max-width:92vw;text-align:center;box-shadow:4px 4px 0 var(--ink)}
 .toast.on{transform:translate(-50%,0)}
 
-/* ---------- Кролик-талисман ---------- */
 .mascot{position:relative;width:min(210px,54vw);margin:0 auto 18px}
 .mascot svg{display:block;width:100%;height:auto;filter:url(#rough) drop-shadow(5px 6px 0 #2b1a1222)}
 .bun,.ear,.eyes,.gift{transform-box:fill-box}
@@ -264,13 +252,12 @@ details.wishdet{max-width:560px}
 @keyframes bob{50%{transform:translateY(-6px)}}
 @keyframes bump{40%{transform:scale(1.25)}}
 
-/* ---------- Мини-игра ---------- */
 .game{position:fixed;inset:0;z-index:40;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);animation:fade .3s}
 .ghud{display:flex;align-items:center;gap:16px;padding:12px 18px;font:20px 'Yeseva One',serif;color:var(--ink);border-bottom:2px solid var(--ink)}
 .ghud b{font-size:24px;color:var(--red)}
 .gcombo{color:var(--green)}.glives{margin-left:auto;color:var(--red);font-size:22px;letter-spacing:2px}
 .ghud button{width:44px;height:44px;border-radius:8px;background:var(--card);border:2px solid var(--ink);color:var(--ink);font-size:24px;line-height:1}
-#gCanvas{flex:1 1 0;min-height:0;height:0;width:100%;display:block;touch-action:none;cursor:none} /* min-height:0 — иначе холст растягивается под свою картинку и низ (санки) уходит за экран */
+#gCanvas{flex:1 1 0;min-height:0;height:0;width:100%;display:block;touch-action:none;cursor:none}
 .gpanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,90vw);background:var(--card);color:var(--ink);border:2px solid var(--red);outline:1px solid var(--red);outline-offset:-9px;border-radius:6px;padding:28px 26px;text-align:center;box-shadow:8px 8px 0 #2b1a1240}
 .gpanel h2{font-size:34px;color:var(--red)}.gpanel p{margin:12px 0}.gpanel .gbad{color:var(--red2);font-size:15px;font-style:italic}
 .gboard{text-align:left;margin:14px 0 16px}
@@ -285,7 +272,6 @@ details.wishdet{max-width:560px}
 .gboard-empty{font-style:italic;color:var(--mute);font-size:15px}
 .gpanel .gbig{font:64px 'Yeseva One',serif;color:var(--red);margin:6px 0}
 
-/* Ветки с игрушками по бокам (garland.js), прямо от края. Лампочки мигают каждая в своём ритме */
 :root{--ww:124px}
 .side{position:fixed;top:0;bottom:0;z-index:5;pointer-events:none;filter:drop-shadow(4px 5px 0 #2b1a121f)}
 .side-l{left:0}.side-r{right:0}
@@ -313,7 +299,7 @@ body.is3d .side{display:none}
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <!-- rough: чуть «дрожащий» край, как у печати на шершавой бумаге; dots — растровая штриховка теней -->
+
   <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
   <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.5" cy="1.5" r="1" fill="#2b1a12" opacity=".4"/></pattern>
 </svg>

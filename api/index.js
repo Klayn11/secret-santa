@@ -1,3 +1,1 @@
-// api/index.js — вход для Vercel. Vercel запускает этот файл на каждый запрос к /api/...
-// Внутри — тот же самый сервер, что и на компьютере.
 module.exports = require('../server');

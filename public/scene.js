@@ -1,12 +1,10 @@
-// scene.js — весь 3D-мир на three.js. Все объекты собраны из простых фигур
-// (конусы, сферы, кубы, торы), поэтому не нужно скачивать 3D-модели.
 import * as THREE from 'three';
-// Постобработка: картинка сначала рисуется, потом к ней добавляется свечение (Bloom)
+
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-// «Комната» для отражений: блестящие игрушки и бантики отражают мягкий свет
+
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 let composer;
 
@@ -15,17 +13,15 @@ const clock = new THREE.Clock();
 const tweens = [];
 const rand = Math.random;
 
-// ---------- Небольшие помощники ----------
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
 const mesh = (geo, m, shadow = true) => { const x = new THREE.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = true; return x; };
 const ease = k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-// Анимации: tween(длительность, функция(k от 0 до 1), задержка) → Promise, который ждёт конца
+
 const tween = (dur, fn, delay = 0) => new Promise(res => tweens.push({ t: -delay, dur, fn, res }));
-// Предсказуемый «случайный» генератор: у всех игроков коробки одинаковые
+
 const seeded = s => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 
-// ---------- Камера: у каждого экрана своя точка обзора ----------
 const MODES = {
   home: { pos: [5, 3, 8.6], target: [0, 2, 0], shift: true },
   lobby: { pos: [-1.2, 3.3, 8.2], target: [-3.0, 1.7, 1.0], shift: true },
@@ -41,16 +37,15 @@ export function setMode(m) {
   const c = MODES[m], a = innerWidth / innerHeight;
   camTarget.set(...c.target);
   camPos.set(...c.pos);
-  const k = a < 1 ? 1 + (1 - a) * 0.35 : 1; // на узком экране телефона чуть отъезжаем
-  camera.fov = a < 1 ? 45 + (1 - a) * 40 : 45; camera.updateProjectionMatrix(); // и расширяем угол обзора
+  const k = a < 1 ? 1 + (1 - a) * 0.35 : 1;
+  camera.fov = a < 1 ? 45 + (1 - a) * 40 : 45; camera.updateProjectionMatrix();
   camPos.sub(camTarget).multiplyScalar(k).add(camTarget);
   const wide = innerWidth > 700;
   shift.tx = c.shift && wide ? -innerWidth * 0.2 : 0;
   shift.ty = c.shift && !wide ? innerHeight * 0.24 : 0;
-  if (m !== 'draw') boxesGroup.visible = false; // коробки показывает только сама жеребьёвка
+  if (m !== 'draw') boxesGroup.visible = false;
 }
 
-// ---------- Текстуры, нарисованные в коде ----------
 function canvasTex(size, draw, repeat = 1) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
@@ -63,7 +58,7 @@ function starPath(g, x, y, R, r) {
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? r : R; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
   g.closePath(); g.fill();
 }
-// Обёрточная бумага: 6 узоров × разные цвета
+
 const PATTERNS = ['stripes', 'dots', 'stars', 'zigzag', 'plaid', 'snow'];
 const WRAPS = [['#c8102e', '#ffffff', '#f2b632'], ['#1f6b4a', '#f2b632', '#c8102e'], ['#2a5d9f', '#ffffff', '#e9e4da'],
   ['#f2b632', '#c8102e', '#1f6b4a'], ['#7b2d8e', '#f2b632', '#ffffff'], ['#f4efe6', '#c8102e', '#c8102e'],
@@ -80,7 +75,6 @@ function wrapTex(bg, fg, pattern) {
   }, 1.4);
 }
 
-// ---------- Мир: небо, снег, ёлки ----------
 function buildWorld() {
   scene.background = canvasTex(64, (g, s) => {
     const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#03100d'); gr.addColorStop(0.6, '#0c3027'); gr.addColorStop(1, '#1d4d3e');
@@ -97,16 +91,16 @@ function buildWorld() {
 
   const ground = mesh(new THREE.CircleGeometry(45, 64), mat('#c9d4dd', { roughness: 1 }), false);
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  for (let i = 0; i < 26; i++) { // сугробы
+  for (let i = 0; i < 26; i++) {
     const b = mesh(new THREE.SphereGeometry(1, 16, 10), mat('#f4f8fb', { roughness: 1 }), false);
     const a = rand() * Math.PI * 2, r = 6 + rand() * 14;
     b.position.set(Math.cos(a) * r, -0.15, -Math.abs(Math.sin(a)) * r - 2); b.scale.set(1 + rand() * 2, 0.35 + rand() * 0.3, 1 + rand() * 2); scene.add(b);
   }
-  // звёзды на небе
+
   const sp = []; for (let i = 0; i < 600; i++) { const a = rand() * Math.PI * 2, e = 0.15 + rand() * 1.2; sp.push(Math.cos(a) * 38 * Math.cos(e), 38 * Math.sin(e), Math.sin(a) * 38 * Math.cos(e)); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffffff', size: 0.12, fog: false })));
-  const moonMat = new THREE.MeshBasicMaterial({ fog: false }); moonMat.color.setRGB(3, 2.8, 2.3); // ярче 1 → светится через Bloom
+  const moonMat = new THREE.MeshBasicMaterial({ fog: false }); moonMat.color.setRGB(3, 2.8, 2.3);
   const m = mesh(new THREE.SphereGeometry(1.6, 24, 16), moonMat, false);
   m.position.set(-14, 16, -26); scene.add(m);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(128, (g, s) => {
@@ -134,19 +128,19 @@ function makeTree(main) {
     const R = 1.9 - i * 0.42, h = 1.55, y = 1.2 + i * 0.85;
     const c = mesh(new THREE.ConeGeometry(R, h, main ? 12 : 8), mat(i % 2 ? '#175a3a' : '#1d6b45', { flatShading: true, roughness: 0.85 }));
     c.position.y = y; g.add(c); tiers.push({ R, h, y });
-    // снежная шапка на ярусе
+
     const s = mesh(new THREE.ConeGeometry(R * 0.55, h * 0.3, main ? 12 : 8), mat('#f4f8fb', { flatShading: true, roughness: 1 }), false);
     s.position.y = y + h * 0.36; g.add(s);
   }
   if (!main) return g;
   const colors = ['#c8102e', '#f2b632', '#d9dde3', '#2a5d9f', '#7b2d8e'];
-  for (let i = 0; i < 40; i++) { // стеклянные игрушки на поверхности конусов
+  for (let i = 0; i < 40; i++) {
     const tr = tiers[i % 4], t = 0.12 + rand() * 0.6, a = rand() * Math.PI * 2, r = tr.R * (1 - t) + 0.06;
     const o = mesh(new THREE.SphereGeometry(0.1, 16, 12), mat(colors[i % colors.length], { metalness: 0.9, roughness: 0.12 }));
     o.position.set(Math.cos(a) * r, tr.y - tr.h / 2 + t * tr.h, Math.sin(a) * r); g.add(o);
   }
   addGarland(g, tiers);
-  const shape = new THREE.Shape(); // звезда на верхушке
+  const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? 0.14 : 0.34; i ? shape.lineTo(Math.cos(a) * d, Math.sin(a) * d) : shape.moveTo(Math.cos(a) * d, Math.sin(a) * d); }
   star = mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }),
     mat('#f2b632', { metalness: 0.8, roughness: 0.25, emissive: '#f2a000', emissiveIntensity: 2.2 }));
@@ -154,7 +148,6 @@ function makeTree(main) {
   return g;
 }
 
-// Гирлянда: провод по спирали вокруг ёлки и цветные лампочки на нём
 function addGarland(g, tiers) {
   const radiusAt = y => Math.max(0, ...tiers.map(t => { const k = (y - (t.y - t.h / 2)) / t.h; return k >= 0 && k <= 1 ? t.R * (1 - k) : 0; }));
   const bulbColors = ['#ffb340', '#ff3b4f', '#3bd16f', '#4aa8ff'];
@@ -165,7 +158,7 @@ function addGarland(g, tiers) {
     const pts = [];
     for (let i = 0; i <= 160; i++) {
       const k = i / 160, y = 0.75 + k * 3.3, a = k * Math.PI * 2 * 4.5 + s * Math.PI;
-      const r = radiusAt(y - 0.12) * 0.92 + 0.05; // чуть «провисает» между ярусами
+      const r = radiusAt(y - 0.12) * 0.92 + 0.05;
       pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -177,11 +170,10 @@ function addGarland(g, tiers) {
   }
 }
 
-// Уютные детали: домик с тёплыми окнами, фонари, скамейка
 function buildCozy() {
   const wood = canvasTex(256, (g, s) => {
     g.fillStyle = '#6b4329'; g.fillRect(0, 0, s, s);
-    for (let y = 0; y < s; y += 32) { // брёвна
+    for (let y = 0; y < s; y += 32) {
       const gr = g.createLinearGradient(0, y, 0, y + 32); gr.addColorStop(0, '#8a5a38'); gr.addColorStop(0.5, '#6e452b'); gr.addColorStop(1, '#3e2617');
       g.fillStyle = gr; g.fillRect(0, y, s, 31);
     }
@@ -205,7 +197,7 @@ function buildCozy() {
     add(new THREE.BoxGeometry(0.95, 0.85, 0.08), frame, x, 1.35, 1.5);
     add(new THREE.PlaneGeometry(0.8, 0.7), glass, x, 1.35, 1.545);
     add(new THREE.BoxGeometry(0.05, 0.7, 0.03), frame, x, 1.35, 1.56); add(new THREE.BoxGeometry(0.8, 0.05, 0.03), frame, x, 1.35, 1.56);
-    add(new THREE.BoxGeometry(1.05, 0.1, 0.22), snowMat, x, 0.9, 1.6); // снег на подоконнике
+    add(new THREE.BoxGeometry(1.05, 0.1, 0.22), snowMat, x, 0.9, 1.6);
   }
   add(new THREE.BoxGeometry(0.85, 1.6, 0.06), mat('#4a2c1a'), 0, 0.8, 1.52);
   add(new THREE.SphereGeometry(0.05, 10, 8), mat('#f2b632', { metalness: 1, roughness: 0.2 }), 0.28, 0.8, 1.57);
@@ -214,7 +206,6 @@ function buildCozy() {
   const win = new THREE.PointLight('#ffad4a', 6, 7, 1.5); win.position.set(0, 1.4, 2.4); house.add(win);
   wreath.castShadow = false;
 
-  // фонари вдоль дорожки
   const metal = mat('#1c1c1f', { metalness: 0.7, roughness: 0.4 });
   const lampGlass = new THREE.MeshStandardMaterial({ color: '#ffe2a8', emissive: '#ffc062', emissiveIntensity: 3 });
   [[-5.6, 2.2], [5.6, 2.2], [-4.6, -3.2], [4.6, -3.2]].forEach(([x, z], i) => {
@@ -226,7 +217,6 @@ function buildCozy() {
     if (i < 2) { const l = new THREE.PointLight('#ffc062', 4, 6, 1.6); l.position.set(0, 2.4, 0); p.add(l); }
   });
 
-  // скамейка со снегом
   const bench = new THREE.Group(); bench.position.set(4.4, 0, -1.2); bench.rotation.y = -0.9; scene.add(bench);
   for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(1.6, 0.05, 0.14), woodMat, 0, 0.5, -0.18 + i * 0.18, bench);
   for (let i = 0; i < 2; i++) add(new THREE.BoxGeometry(1.6, 0.14, 0.05), woodMat, 0, 0.75 + i * 0.18, -0.3, bench);
@@ -244,17 +234,16 @@ function buildSnow() {
   scene.add(snow);
 }
 
-// ---------- Шапка Санты (перевёрнута, как миска) и листочки ----------
 const HAT = new THREE.Vector3(-3.3, 0, 1.0);
 let hatGroup, hat;
-const HAT_SIZE = 0.6; // шапка поменьше, чтобы не спорила с ёлкой
+const HAT_SIZE = 0.6;
 const hatTop = () => new THREE.Vector3(HAT.x, (hat.position.y + 0.72) * HAT_SIZE, HAT.z);
 function buildHat() {
   hatGroup = new THREE.Group(); hatGroup.position.copy(HAT); hatGroup.scale.setScalar(HAT_SIZE); scene.add(hatGroup);
   hat = new THREE.Group(); hat.position.y = 1.0; hatGroup.add(hat);
   const geo = new THREE.ConeGeometry(0.72, 1.5, 40, 12, true);
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + 0.75) / 1.5; pos.setX(i, pos.getX(i) + 0.38 * t * t); } // изгиб кончика
+  for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + 0.75) / 1.5; pos.setX(i, pos.getX(i) + 0.38 * t * t); }
   geo.rotateX(Math.PI); geo.computeVertexNormals();
   hat.add(mesh(geo, mat('#c8102e', { roughness: 0.95, side: THREE.DoubleSide })));
   const inside = mesh(new THREE.CircleGeometry(0.66, 32), mat('#4a0612', { roughness: 1 }), false);
@@ -281,7 +270,7 @@ function addSlip() {
   m.scale.setScalar(0.001); scene.add(m); slips.push(s);
   tween(0.5, k => m.scale.setScalar(Math.max(0.001, back(k))));
 }
-// Листочки кружатся над шапкой — их столько же, сколько людей в комнате
+
 export function setSlips(n) {
   while (slips.length < n) addSlip();
   while (slips.length > n) { const s = slips.pop(); scene.remove(s.mesh); }
@@ -291,7 +280,6 @@ function orbitPos(s, t, out) {
   return out.set(c.x + Math.cos(a) * s.r, c.y + s.hy + Math.sin(a * 1.7 + s.ph) * 0.35, c.z + Math.sin(a) * s.r);
 }
 
-// ---------- Коробки под ёлкой ----------
 const boxesGroup = new THREE.Group();
 let boxes = [];
 function boxSlots(n) {
@@ -316,7 +304,7 @@ function makeBox(i, at) {
   const lid = new THREE.Group(); lid.position.y = h; g.add(lid);
   const lm = mesh(new THREE.BoxGeometry(w + 0.06, 0.13, d + 0.06), wrap); lm.position.y = 0.065; lid.add(lm);
   for (const [x, z] of [[0.1, d + 0.075], [w + 0.075, 0.1]]) { const b = mesh(new THREE.BoxGeometry(x, 0.135, z), ribbon); b.position.y = 0.065; lid.add(b); }
-  for (const s of [-1, 1]) { // бантик из двух петель
+  for (const s of [-1, 1]) {
     const loop = mesh(new THREE.TorusGeometry(0.1, 0.032, 10, 24), ribbon);
     loop.position.set(s * 0.09, 0.2, 0); loop.rotation.set(0, Math.PI / 2, s * 0.6); loop.scale.set(1, 1, 0.6); lid.add(loop);
   }
@@ -334,11 +322,10 @@ export function showBoxes(n) {
   boxes.forEach(b => b.scale.setScalar(1));
 }
 
-// Главная анимация: листочки падают в шапку → шапка трясётся → листочки вылетают и становятся коробками
 export async function playDraw(n) {
   setSlips(n); buildBoxes(n); boxesGroup.visible = true;
   boxes.forEach(b => b.scale.setScalar(0.001));
-  await new Promise(r => setTimeout(r, 900)); // даём камере доехать
+  await new Promise(r => setTimeout(r, 900));
   const tmp = new THREE.Vector3();
   await Promise.all(slips.map((s, i) => {
     s.orbit = false; const from = s.mesh.position.clone();
@@ -350,7 +337,7 @@ export async function playDraw(n) {
     }, i * 0.08);
   }));
   const pom = hat.userData.pom;
-  await tween(1.7, k => { // перемешка
+  await tween(1.7, k => {
     const env = Math.sin(k * Math.PI);
     hat.rotation.z = Math.sin(k * 40) * 0.22 * env; hat.rotation.x = Math.cos(k * 33) * 0.12 * env;
     hat.position.y = 1.0 + Math.abs(Math.sin(k * 20)) * 0.25 * env;
@@ -408,7 +395,6 @@ export async function openBox(i) {
   await openLid(b, true);
 }
 
-// ---------- Искры (для перемешки, приземления и открытия) ----------
 const SPARKS = 800;
 const sparkPos = new Float32Array(SPARKS * 3), sparkCol = new Float32Array(SPARKS * 3), sparkData = [];
 let sparkPts, sparkIdx = 0;
@@ -438,7 +424,6 @@ function updateSparks(dt) {
   sparkPts.geometry.attributes.position.needsUpdate = true; sparkPts.geometry.attributes.color.needsUpdate = true;
 }
 
-// ---------- Санта на санях с оленями: пролетает при каждом переходе ----------
 let sR, sScene, sCam, sleigh, deer = [], flyT = -1, trail = [];
 function buildSleigh(canvas) {
   sR = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -458,7 +443,7 @@ function buildSleigh(canvas) {
     sleigh.add(new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.04, 8), gold));
     for (const x of [-0.6, 0.35]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32), gold); st.position.set(x, 0, z); sleigh.add(st); }
   }
-  // Санта
+
   const santa = new THREE.Group(); santa.position.set(-0.15, 0.45, 0); sleigh.add(santa);
   const add = (g, m, x, y, z = 0, sc) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (sc) o.scale.set(...sc); santa.add(o); return o; };
   const white = mat('#f8f5f0', { roughness: 1 }), skin = mat('#f1c4a0');
@@ -471,17 +456,17 @@ function buildSleigh(canvas) {
   add(new THREE.TorusGeometry(0.17, 0.055, 10, 24), white, 0, 0.95).rotation.x = Math.PI / 2;
   add(new THREE.SphereGeometry(0.07, 10, 8), white, -0.25, 1.22);
   for (const z of [-0.22, 0.22]) { const arm = add(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 10), red, 0.28, 0.4, z); arm.rotation.z = -1.1; }
-  // мешок с подарками
+
   const sack = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 14), mat('#8b5a2b', { roughness: 1 })); sack.position.set(-0.72, 0.85, 0); sack.scale.set(1, 1.1, 1); sleigh.add(sack);
   ['#2a5d9f', '#1f6b4a', '#f2b632'].forEach((c, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), mat(c)); b.position.set(-0.85 + i * 0.16, 1.25 + (i % 2) * 0.08, (i - 1) * 0.15); b.rotation.set(i, i * 0.7, 0.3); sleigh.add(b); });
-  // олени
+
   [[2.0, -0.3], [2.0, 0.3], [3.1, -0.3], [3.1, 0.3]].forEach(([x, z], i) => {
     const d = makeDeer(i >= 2 && z > 0); d.position.set(x, 0.55, z); sleigh.add(d); deer.push(d);
     const pts = [new THREE.Vector3(1.0, 0.75, z * 0.6), new THREE.Vector3(x + 0.45, 1.0, z)];
     sleigh.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#f2b632' })));
   });
   sleigh.scale.setScalar(0.62);
-  // хвост из искр
+
   for (let i = 0; i < 160; i++) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: i % 3 ? '#ffd36e' : '#ffffff', transparent: true }));
     m.visible = false; sScene.add(m); trail.push({ m, life: 0, v: new THREE.Vector3() });
@@ -527,7 +512,7 @@ function updateSleigh(dt) {
       d.position.y = 0.55 + Math.sin(flyT * 14 + i) * 0.06;
       d.userData.legs.forEach((l, j) => (l.rotation.z = Math.sin(flyT * 16 + i + (j < 2 ? 0 : Math.PI)) * 0.7));
     });
-    for (let n = 0; n < 3; n++) { // новые искры позади саней
+    for (let n = 0; n < 3; n++) {
       const p = trail.find(t => t.life <= 0); if (!p) break;
       p.life = 1; p.m.visible = true;
       p.m.position.copy(sleigh.position).add(new THREE.Vector3(-0.7 + (rand() - 0.5) * 0.3, (rand() - 0.5) * 0.3, 0));
@@ -544,7 +529,6 @@ function updateSleigh(dt) {
   if (flyT < 0 && !trail.some(p => p.life > 0)) sR.clear();
 }
 
-// ---------- Клики по коробкам ----------
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 let hovered = -1, downAt = null;
 function boxAt(e) {
@@ -556,7 +540,6 @@ function boxAt(e) {
 }
 export function onBoxClick(cb) { clickCb = cb; }
 
-// ---------- Запуск и главный цикл ----------
 export function init(canvas, sleighCanvas, labels) {
   labelsEl = labels;
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -567,10 +550,10 @@ export function init(canvas, sleighCanvas, labels) {
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35; // ночь: отражения мягкие, не как днём
+  scene.environmentIntensity = 0.35;
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 1.4)); // сила, радиус, порог яркости
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.4, 1.4));
   composer.addPass(new OutputPass());
   buildWorld(); buildHat(); buildSparks(scene);
   boxesGroup.visible = false; scene.add(boxesGroup);
@@ -585,12 +568,11 @@ export function init(canvas, sleighCanvas, labels) {
   canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { hovered = boxAt(e); canvas.style.cursor = hovered >= 0 ? 'pointer' : ''; } });
 }
 
-// 3D работает только в жеребьёвке: на 2D-экранах отрисовка выключена, чтобы не грузить телефон
 let active = false;
 export function setActive(on) {
   if (on === active) return;
   active = on;
-  if (on) clock.getDelta(); // сбрасываем таймер, чтобы после паузы ничего не «прыгнуло»
+  if (on) clock.getDelta();
   renderer.setAnimationLoop(on ? tick : null);
 }
 
@@ -605,7 +587,7 @@ function tick() {
     const k = Math.min(tw.t / tw.dur, 1); tw.fn(k);
     if (k >= 1) { tweens.splice(i, 1); tw.res(); }
   }
-  // плавный полёт камеры к точке текущего экрана
+
   const f = 1 - Math.exp(-dt * 2.2);
   curPos.lerp(camPos, f); curTarget.lerp(camTarget, f);
   camera.position.copy(curPos).add(tmpV.set(Math.sin(t * 0.3) * 0.15, Math.sin(t * 0.4) * 0.08, 0));
@@ -613,7 +595,6 @@ function tick() {
   shift.x += (shift.tx - shift.x) * f; shift.y += (shift.ty - shift.y) * f;
   camera.setViewOffset(w, h, shift.x, shift.y, w, h);
 
-  // жизнь сцены: снег, гирлянда, звезда, шапка, листочки, коробки
   const p = snow.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let y = p.getY(i) - dt * (0.5 + (i % 7) * 0.08); if (y < 0) y = 15;
@@ -632,7 +613,6 @@ function tick() {
   });
   updateSparks(dt);
 
-  // подписи над коробками: переводим 3D-координату в пиксели экрана
   for (const el of labelsEl.children) {
     const b = boxes[+el.dataset.box]; if (!b) continue;
     tmpV.copy(b.position).setY(b.userData.h + 0.75).project(camera);

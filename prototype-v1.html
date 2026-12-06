@@ -208,7 +208,6 @@ function renderRes(){
 }
 function fill(){$('ev').value=S.ev;$('bud').value=S.bud;$('date').value=S.date;$('base').value=S.base||'';$('sampleNote').classList.toggle('hide',!isSample);renderPeople();renderRes()}
 
-/* --- жеребьёвка --- */
 function draw(){
   const err=$('err');err.textContent='';
   const names=S.people.map(p=>p.n.trim());
@@ -227,7 +226,6 @@ function draw(){
   err.textContent='С такими запретами жеребьёвка невозможна. Уберите часть запретов или добавьте участников.';
 }
 
-/* --- экран участника --- */
 function showGift(o){
   $('enter').classList.add('hide');$('gift').classList.remove('hide');
   $('hello').textContent=`${o.g}, привет!`;
@@ -241,7 +239,6 @@ function setView(v){for(const b of document.querySelectorAll('#tabs button'))b.s
   $('v-org').classList.toggle('hide',v!=='org');$('v-code').classList.toggle('hide',v!=='code')}
 function fromHash(){const o=dec(location.hash);if(o&&o.g&&o.r){setView('code');showGift(o);return true}return false}
 
-/* --- события --- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
 for(const k of['ev','bud','date'])$(k).addEventListener('input',e=>{S[k]=e.target.value;save();renderRes()});
 $('base').addEventListener('input',e=>{S.base=e.target.value;save();renderRes()});

@@ -1,9 +1,5 @@
-// loader.js — загрузка при переходе между страницами сайта.
-// Внизу экрана — полоска в красно-белую полоску, как карамельная трость.
-// По ней едут сани Санты с оленями: где край заполненной полоски, там и сани.
 const INK = '#2b1a12';
 
-// Олень: тело, шея с головой, рога, четыре ноги (ноги «скачут» за счёт CSS-анимации .leg)
 const deer = (x, nose) => `<g transform="translate(${x} 0)">
   <path d="M2 36 l-5 -3" stroke-width="2"/>
   <g class="leg"><path d="M6 42 l-3 13"/></g><g class="leg b"><path d="M11 43 l2 12"/></g>
@@ -46,24 +42,22 @@ document.body.append(el);
 
 let p = 0, raf = 0, t0 = 0, run = 0;
 const set = v => el.style.setProperty('--p', v.toFixed(4));
-// Пока страница грузится, полоска плавно ползёт к 90% (не до конца — конец наступает, когда страница готова)
+
 function crawl() { p += (0.9 - p) * 0.03; set(p); raf = requestAnimationFrame(crawl); }
 
 export function start() {
-  if (el.classList.contains('on') && !el.classList.contains('done')) return; // уже едем
+  if (el.classList.contains('on') && !el.classList.contains('done')) return;
   run++; cancelAnimationFrame(raf);
   p = 0; set(0); t0 = performance.now();
   el.classList.remove('done'); el.classList.add('on');
   crawl();
 }
 
-// Страница готова: дотягиваем полоску до конца, сани уезжают, всё плавно исчезает.
-// Показываем загрузку хотя бы ~0,7 с, иначе сани мелькнут и их не разглядеть.
 export async function done() {
   if (!el.classList.contains('on') || el.classList.contains('done')) return;
   const me = run, left = 700 - (performance.now() - t0);
   if (left > 0) await new Promise(r => setTimeout(r, left));
-  if (me !== run) return; // за это время начался новый переход
+  if (me !== run) return;
   cancelAnimationFrame(raf);
   set(1); el.classList.add('done');
   setTimeout(() => { if (me === run) el.classList.remove('on', 'done'); }, 700);

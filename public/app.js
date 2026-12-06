@@ -1,15 +1,12 @@
-// app.js — «дирижёр» сайта: показывает нужный экран, общается с сервером,
-// говорит 3D-сцене (scene.js), что ей сейчас показывать.
-// Полный цикл: группа → участники → жеребьёвка → анонимный чат и статусы подарка → вручение → раскрытие.
 import * as Scene from './scene.js';
-import './flat.js'; // 2D-фон: снег
-import './garland.js'; // пышные ветки с игрушками и жёлтой гирляндой по бокам
-import { bunnySvg } from './mascot.js'; // кролик-талисман
-import { openGame, closeGame } from './game.js'; // мини-игра «Поймай подарки»
-import { globeSvg, bindGlobe } from './globe.js'; // снежный шар на главной
-import { presentSvg, bindPresent } from './present.js'; // подарок справа от шара
-import * as Loader from './loader.js'; // загрузка: карамельная полоска с санями
-import { mountWishEditor, wishViewHtml } from './wishboard.js'; // вишлист-доска: карточки с текстом, ссылкой и фото
+import './flat.js';
+import './garland.js';
+import { bunnySvg } from './mascot.js';
+import { openGame, closeGame } from './game.js';
+import { globeSvg, bindGlobe } from './globe.js';
+import { presentSvg, bindPresent } from './present.js';
+import * as Loader from './loader.js';
+import { mountWishEditor, wishViewHtml } from './wishboard.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,9 +17,8 @@ const COLORS = ['#c8141f', '#1f7a4d', '#c98a1a', '#2a5d9f', '#7b2d8e', '#d9534f'
 let token = localStorage.getItem('ss-token');
 let me = JSON.parse(localStorage.getItem('ss-user') || 'null');
 let room = null, stream = null, config = { lan: null }, firstScreen = true, drawPlaying = false;
-let current = ''; // какой экран группы сейчас открыт: lobby | draw | cab | reveal
+let current = '';
 
-// ---------- Связь с сервером ----------
 async function api(method, url, body) {
   const r = await fetch(url, {
     method,
@@ -56,13 +52,11 @@ function renderUser() {
   if (me) { el.innerHTML = `<span>${esc(me.name)}</span><button id="logout">Выйти</button>`; $('#logout').onclick = () => logout(); }
 }
 
-// ---------- Смена экрана ----------
-// 2D-экраны плавно сменяются. При переходе в жеребьёвку (3D) включается ёлка и пролетает санта.
 async function show(html, { mode = 'flat', top = false } = {}) {
   const to3d = mode === 'draw', was3d = document.body.classList.contains('is3d');
   const enter3d = to3d && !was3d;
   if (!firstScreen) {
-    Loader.start(); // если переход начался не с маршрута (например, кабинет) — тоже показываем сани
+    Loader.start();
     view.classList.add('out');
     if (enter3d) Scene.setActive(true);
     await wait(enter3d ? 900 : 350);
@@ -78,9 +72,8 @@ async function show(html, { mode = 'flat', top = false } = {}) {
   Loader.done();
 }
 
-// ---------- Маршруты ----------
 function route() {
-  if (!firstScreen) Loader.start(); // сани поехали, пока грузим данные новой страницы
+  if (!firstScreen) Loader.start();
   closeModal(); closeGame();
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h.startsWith('room-')) { closeStream(); current = ''; }
@@ -91,7 +84,6 @@ function route() {
 }
 const needAuth = next => (token ? next() : screenAuth(next));
 
-// ---------- Главная: огромный заголовок и снежный шар ----------
 async function screenHome() {
   await show(`<section class="hero">
     <h1 class="giant"><span class="g1">Тайный </span><span class="g2">Санта</span></h1>
@@ -126,7 +118,6 @@ function showHow() {
     <button class="pri" id="ok" style="margin-top:20px">Понятно</button>`);
 }
 
-// ---------- Регистрация и вход ----------
 async function screenAuth(next, register = true) {
   await show(`<section class="screen">
     <h1>${register ? 'Регистрация' : 'Вход'}</h1>
@@ -153,11 +144,9 @@ async function screenAuth(next, register = true) {
   };
 }
 
-// Блок вишлиста на экранах создания и входа: заголовок, подсказка и пустое место, куда встанет доска
 const wishBlock = `<div class="wishhead"><b>Мой вишлист</b><span>Добавь желания карточками. Ссылка и фото — по желанию, чтобы Санта точно не перепутал. Увидит только твой Санта.</span></div>
   <div id="wishEd"></div>`;
 
-// ---------- Создание группы: бюджет обязателен ----------
 async function screenCreate() {
   await show(`<section class="screen">
     <h1>Новая группа</h1>
@@ -210,7 +199,6 @@ async function screenError(text) {
   $('#home').onclick = () => (location.hash = '');
 }
 
-// Группа: по статусу решаем, какой экран показать
 async function screenRoom(code) {
   try { room = await api('GET', '/api/rooms/' + code); } catch (err) { return screenError(err.message); }
   if (!room.me) return location.replace('#join-' + code);
@@ -222,12 +210,11 @@ async function screenRoom(code) {
   bindLobby();
 }
 
-// ---------- Сбор участников ----------
 const metaHtml = r => `<div class="meta">
   <span>Организатор: <b>${esc(r.owner)}</b></span>
   ${r.budget ? `<span>Бюджет: <b>${esc(r.budget)}</b></span>` : ''}
   ${r.date ? `<span>Обмен: <b>${esc(fmtDate(r.date))}</b></span>` : ''}</div>`;
-// Дата: показываем «26 декабря» и сколько дней осталось. Сегодняшнюю дату берём по местному времени
+
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 const daysLeft = d => Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
@@ -238,7 +225,7 @@ const shareLink = code => {
   return (local && config.lan ? config.lan : location.origin) + '/#join-' + code;
 };
 const avatar = m => `<span class="av" style="background:${COLORS[m.id % COLORS.length]}">${esc(m.name[0].toUpperCase())}</span>`;
-// Лидер мини-игры в группе — показываем под кнопкой «сыграть», чтобы было кого обгонять
+
 function leaderText() {
   const top = room.members.filter(m => m.best > 0).sort((a, b) => b.best - a.best)[0];
   return top ? `★ Рекорд группы: <b>${esc(top.name)}</b> — ${top.best} ${plural(top.best, 'очко', 'очка', 'очков')}` : 'Рекорда пока нет — стань первым!';
@@ -275,7 +262,7 @@ function lobbyHtml() {
 
 function bindLobby() {
   $('#copy').onclick = () => copyText(shareLink(room.code));
-  // мини-игра знает, кто я, видит рейтинг группы и после партии отправляет очки на сервер
+
   $('#play').onclick = () => openGame({
     meId: room.me.id,
     board: () => room.members,
@@ -309,9 +296,6 @@ async function copyText(text) {
   }
 }
 
-// ---------- Живые обновления: раз в 2,5 секунды спрашиваем сервер «что нового?» ----------
-// (на Vercel нельзя держать постоянное соединение, поэтому опрашиваем сами)
-// Перерисовываем экран только если ответ отличается от прошлого — иначе ничего не трогаем.
 function openStream(code) {
   if (stream && stream.code === code) return;
   closeStream();
@@ -320,7 +304,7 @@ function openStream(code) {
 function closeStream() { if (stream) { clearInterval(stream.timer); stream = null; } }
 
 async function poll() {
-  if (!room || !stream || document.hidden || poll.busy) return; // вкладка свёрнута — не тратим запросы
+  if (!room || !stream || document.hidden || poll.busy) return;
   poll.busy = true;
   try {
     const fresh = await api('GET', '/api/rooms/' + room.code);
@@ -340,7 +324,7 @@ async function refresh(fresh) {
     $('#people').innerHTML = peopleHtml();
     $('#count').textContent = room.members.length;
     if ($('#leader')) $('#leader').innerHTML = leaderText();
-    const bc = $('#bubbleCount'); // кролик показывает, сколько людей уже в игре
+    const bc = $('#bubbleCount');
     if (bc && bc.textContent !== String(room.members.length)) { bc.textContent = room.members.length; const b = bc.parentElement; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     const s = $('#start');
     if (s) { s.disabled = room.members.length < 3; $('#startHint').textContent = startHint(); }
@@ -349,7 +333,6 @@ async function refresh(fresh) {
   if (current === 'cab') updateCabinet();
 }
 
-// ---------- Жеребьёвка (3D): шапка → листочки → коробки под ёлкой ----------
 async function enterDraw() {
   closeGame();
   current = 'draw';
@@ -400,7 +383,6 @@ function showResult() {
     <button class="pri" id="ok">Дальше — к подарку</button>`, () => { if (current === 'draw') screenCabinet(); });
 }
 
-// ---------- Кабинет: кому дарю + вишлист, и два анонимных чата ----------
 const chatHtml = (list, empty) => list.length ? list.map(m => `<div class="msg ${m.mine ? 'mine' : ''}">${esc(m.text)}</div>`).join('') : `<p class="hint">${empty}</p>`;
 
 async function screenCabinet() {
@@ -439,7 +421,7 @@ async function screenCabinet() {
     <ul class="people" id="people"></ul>
     <button class="sec" id="tree" style="max-width:440px;margin-top:20px">Посмотреть ёлку</button>
   </section>`);
-  wishSeen = Number(localStorage.getItem('wseen-' + room.code) || 0); // когда я последний раз видел вишлист подопечного
+  wishSeen = Number(localStorage.getItem('wseen-' + room.code) || 0);
   wishKey = '';
   updateCabinet();
   const myWish = mountWishEditor($('#wishEd'), room.me.wish);
@@ -457,9 +439,6 @@ async function screenCabinet() {
   $('#formS').onsubmit = e => sendMsg(e, 'santa', '#inS');
 }
 
-// Вишлист подопечного: перерисовываем, только если он правда поменялся (иначе фото мигали бы каждые 2,5 с).
-// Если подопечный правил вишлист после жеребьёвки — показываем пометку «Вишлист обновлён» со временем,
-// а если правка новая (я её ещё не видел) — пометка красная и всплывает подсказка.
 let wishSeen = 0, wishKey = '';
 const fmtWhen = t => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function renderReceiverWish() {
@@ -471,10 +450,9 @@ function renderReceiverWish() {
   wishKey = key;
   el.innerHTML = (r.updated ? `<div class="wnew ${fresh ? 'fresh' : ''}">✎ Вишлист обновлён · ${fmtWhen(r.updated)}</div>` : '')
     + wishViewHtml(r.wish, 'Вишлист пустой — спроси в чате ниже');
-  if (r.updated) localStorage.setItem('wseen-' + room.code, r.updated); // в следующий раз эта правка уже не «новая»
+  if (r.updated) localStorage.setItem('wseen-' + room.code, r.updated);
 }
 
-// Обновляем только изменившиеся части, чтобы не сбивать то, что человек печатает
 function updateCabinet() {
   if (!$('#chatR')) return;
   const m = room.me;
@@ -494,7 +472,6 @@ async function sendMsg(e, to, input) {
   catch (err) { toast(err.message); el.value = text; }
 }
 
-// ---------- Финал: организатор раскрыл Сант ----------
 async function screenReveal() {
   closeModal(); closeGame();
   current = 'reveal';
@@ -509,7 +486,6 @@ async function screenReveal() {
   $('#again').onclick = () => (location.hash = 'create');
 }
 
-// ---------- Модальное окно ----------
 function modal(html, onClose) {
   closeModal();
   const el = document.createElement('div');
@@ -520,11 +496,10 @@ function modal(html, onClose) {
 }
 function closeModal() { $('#modal')?.remove(); }
 
-// ---------- Старт ----------
 Scene.init($('#scene'), $('#sleigh'), $('#labels'));
 $('#navHow').onclick = showHow;
 $('#navCode').onclick = () => { location.hash = ''; setTimeout(() => $('#codeIn')?.focus(), 500); };
-config = await api('GET', '/api/config').catch(() => config); // адрес в Wi-Fi для QR-кода
+config = await api('GET', '/api/config').catch(() => config);
 if (token) await api('GET', '/api/me').then(r => saveAuth(token, r.user)).catch(() => {});
 renderUser();
 window.addEventListener('hashchange', route);

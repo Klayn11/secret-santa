@@ -1,5 +1,3 @@
-// flat.js — 2D-фон: падающие «напечатанные» снежинки на бумаге — шестилучевые звёздочки
-// красной, зелёной и горчичной краской, как на старых открытках. Каждая падает и медленно вертится.
 const cv = document.getElementById('snow');
 const g = cv.getContext('2d');
 let flakes = [];
@@ -17,14 +15,14 @@ function resize() {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
-  if (!document.body.classList.contains('is3d')) { // в 3D-части фон скрыт — не тратим силы
+  if (!document.body.classList.contains('is3d')) {
     g.clearRect(0, 0, innerWidth, innerHeight);
     g.lineCap = 'round';
     for (const f of flakes) {
       f.y += f.vy * dt; f.x += Math.sin(now / 1000 + f.ph) * 10 * dt; f.rot += f.vr * dt;
       if (f.y > innerHeight + 10) { f.y = -10; f.x = Math.random() * innerWidth; }
       g.globalAlpha = f.a; g.strokeStyle = f.c; g.lineWidth = 1.4;
-      g.beginPath(); // три линии крест-накрест = шесть лучей
+      g.beginPath();
       for (let i = 0; i < 3; i++) { const a = f.rot + i * Math.PI / 3, dx = Math.cos(a) * f.r, dy = Math.sin(a) * f.r; g.moveTo(f.x - dx, f.y - dy); g.lineTo(f.x + dx, f.y + dy); }
       g.stroke();
     }

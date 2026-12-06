@@ -1,12 +1,9 @@
-// game.js — мини-игра «Поймай подарки», чтобы скоротать ожидание в комнате.
-// Рисуется на canvas 2D: каждый кадр очищаем холст и рисуем всё заново (≈60 раз в секунду).
 let root, cv, g, W = 0, H = 0, raf = 0, last = 0;
-let st; // состояние текущей партии
-let opts = {}; // связь с группой: кто я, рейтинг группы и как отправить свои очки
-let board = null; // рейтинг группы, который вернул сервер
+let st;
+let opts = {};
+let board = null;
 const best = () => +(localStorage.getItem('ss-best') || 0);
 
-// Что падает: очки, шанс выпадения, размер. Уголь отнимает жизнь, сосулька сбрасывает комбо.
 const TYPES = {
   gift: { pts: 10, good: true, size: 34, weight: 32 },
   mandarin: { pts: 5, good: true, size: 26, weight: 25 },
@@ -14,7 +11,7 @@ const TYPES = {
   coal: { good: false, size: 28, weight: 16 },
   icicle: { good: false, size: 20, weight: 12 },
 };
-// краски как у старой открытки
+
 const GIFT_COLORS = [['#b3322b', '#e0b45a'], ['#2f5d46', '#e0b45a'], ['#2c4a63', '#f6eedb'], ['#e0b45a', '#b3322b'], ['#f6eedb', '#2f5d46']];
 const ORN_COLORS = ['#b3322b', '#2c4a63', '#c9962f', '#2f5d46', '#b3322b'];
 const INK = '#2b1a12';
@@ -32,7 +29,7 @@ export function openGame(o = {}) {
   document.body.append(root);
   cv = root.querySelector('#gCanvas'); g = cv.getContext('2d');
   root.querySelector('#gClose').onclick = closeGame;
-  // управление: мышь или палец двигают мешок, стрелки на клавиатуре тоже
+
   cv.addEventListener('pointermove', e => st && (st.target = e.clientX - cv.getBoundingClientRect().left));
   cv.addEventListener('pointerdown', e => st && (st.target = e.clientX - cv.getBoundingClientRect().left));
   addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('resize', resize);
@@ -80,22 +77,21 @@ function hud() {
 }
 
 function pickType() {
-  const bad = Math.min(st.score / 2000, 0.12); // чем дальше, тем больше угля
+  const bad = Math.min(st.score / 2000, 0.12);
   let r = Math.random() * 100;
   for (const [k, t] of Object.entries(TYPES)) { r -= t.weight * (t.good ? 1 - bad : 1 + bad * 3); if (r <= 0) return k; }
   return 'gift';
 }
 
-// ---------- Логика одного кадра ----------
 function update(dt) {
   st.t += dt;
-  const speedUp = 1 + st.score / 500 + Math.min(st.combo, 30) * 0.012; // скорость растёт с очками и комбо
-  // мешок едет к пальцу/курсору
+  const speedUp = 1 + st.score / 500 + Math.min(st.combo, 30) * 0.012;
+
   if (keys.ArrowLeft) st.target = st.x - 600 * dt;
   if (keys.ArrowRight) st.target = st.x + 600 * dt;
   st.target = Math.max(30, Math.min(W - 30, st.target));
   st.x += (st.target - st.x) * Math.min(1, dt * 14);
-  // новые предметы сверху
+
   st.spawn -= dt;
   if (st.spawn <= 0) {
     const type = pickType(), t = TYPES[type];
@@ -146,12 +142,11 @@ function burst(x, y, colors, n) {
 function gameOver() {
   st.over = true;
   if (st.score > best()) localStorage.setItem('ss-best', st.score);
-  // отправляем очки на сервер, он вернёт свежий рейтинг группы; если не получилось — покажем старый
+
   const sent = opts.submit ? opts.submit(st.score).then(b => { board = b; }).catch(() => {}) : Promise.resolve();
   Promise.all([sent, new Promise(r => setTimeout(r, 500))]).then(() => root && panel('over'));
 }
 
-// Рейтинг группы: топ-5 по лучшему результату. Если меня нет в пятёрке — показываем моё место отдельной строкой
 function boardHtml() {
   if (!board) return '';
   const all = board.filter(m => m.best > 0).sort((a, b) => b.best - a.best);
@@ -162,11 +157,10 @@ function boardHtml() {
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// ---------- Рисование ----------
 function draw() {
   g.save();
   if (st && st.shake) g.translate((Math.random() - 0.5) * 12 * st.shake, (Math.random() - 0.5) * 12 * st.shake);
-  g.fillStyle = '#f2e6cb'; g.fillRect(-20, -20, W + 40, H + 40); // бумага
+  g.fillStyle = '#f2e6cb'; g.fillRect(-20, -20, W + 40, H + 40);
   g.fillStyle = '#e6d3ab'; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.ellipse(W / 2, H + 30, W * 0.8, 70, 0, 0, 7); g.fill(); g.stroke();
   if (!st) { g.restore(); return; }
   g.fillStyle = '#2b1a1240'; for (const s of st.snow) { g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill(); }
@@ -209,18 +203,17 @@ function drawItem(it) {
   g.restore();
 }
 
-// Мешок Деда Мороза на санках: растёт вместе с комбо
 function drawSack() {
   const sc = 1 + Math.min(st.combo, 25) * 0.035, x = st.x, base = H - 34;
   g.save(); g.translate(x, base);
-  g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'round'; // полозья
+  g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'round';
   g.beginPath(); g.moveTo(-46, 14); g.lineTo(40, 14); g.quadraticCurveTo(56, 14, 54, 0); g.stroke();
   g.fillStyle = '#b3322b'; g.fillRect(-44, 0, 88, 10); g.strokeStyle = INK; g.lineWidth = 1.6; g.strokeRect(-44, 0, 88, 10);
   g.scale(sc, sc);
-  g.fillStyle = '#9a6233'; g.beginPath(); // мешок
+  g.fillStyle = '#9a6233'; g.beginPath();
   g.moveTo(-34, 0); g.quadraticCurveTo(-46, -30, -22, -48); g.lineTo(22, -48); g.quadraticCurveTo(46, -30, 34, 0); g.closePath(); g.fill(); g.lineWidth = 2; g.stroke();
   g.fillStyle = '#b8783f'; g.beginPath(); g.ellipse(-12, -24, 8, 14, 0.3, 0, 7); g.fill();
-  if (st.combo > 0) { // из мешка выглядывают пойманные подарки
+  if (st.combo > 0) {
     const shown = Math.min(st.combo, 4);
     for (let i = 0; i < shown; i++) { const [c, r] = GIFT_COLORS[i]; g.fillStyle = c; g.fillRect(-20 + i * 10, -62 + (i % 2) * 5, 14, 14); g.fillStyle = r; g.fillRect(-14 + i * 10, -62 + (i % 2) * 5, 3, 14); }
   }

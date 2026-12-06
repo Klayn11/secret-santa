@@ -1,13 +1,7 @@
-// db.js — «переходник» к базе данных. Сервер просит: дай строки / выполни запрос,
-// а этот файл сам решает, куда идти:
-//  • на твоём компьютере — в файл santa.db (SQLite, встроен в Node);
-//  • в интернете (на Vercel) — в облачную базу Postgres (Neon), адрес которой лежит в DATABASE_URL.
-// Зачем так: Vercel не хранит файлы между запросами, поэтому там база должна жить отдельно.
 const path = require('node:path');
 
 const URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.STORAGE_URL;
 
-// Таблицы. Отличия двух баз: в Postgres счётчик id — SERIAL, а большие числа (время в мс) — BIGINT.
 const schema = pg => `
 CREATE TABLE IF NOT EXISTS users(
   id ${pg ? 'SERIAL' : 'INTEGER'} PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
@@ -30,33 +24,33 @@ CREATE TABLE IF NOT EXISTS messages(
 
 let db;
 if (URL) {
-  // ---------- Облако: Neon Postgres, запросы идут по HTTPS ----------
+
   const { neon } = require('@neondatabase/serverless');
   const sql = neon(URL);
-  // В SQL мы пишем «?», а Postgres хочет $1, $2… — меняем на лету
+
   const pgText = s => { let i = 0; return s.replace(/\?/g, () => '$' + ++i); };
   const fix = row => { for (const k in row) if (typeof row[k] === 'string' && /^(created|joined|at)$/.test(k)) row[k] = Number(row[k]); return row; };
   let ready;
   const init = () => ready ||= (async () => {
     for (const s of schema(true).split(';').map(s => s.trim()).filter(Boolean)) await sql.query(s);
-    await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS best INTEGER DEFAULT 0'); // рекорд в мини-игре (для старых баз)
-    await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS wish_at BIGINT DEFAULT 0'); // когда вишлист меняли после жеребьёвки
+    await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS best INTEGER DEFAULT 0');
+    await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS wish_at BIGINT DEFAULT 0');
   })();
   db = {
     async all(s, p = []) { await init(); return (await sql.query(pgText(s), p)).map(fix); },
     async get(s, p = []) { return (await db.all(s, p))[0]; },
     async run(s, p = []) { await db.all(s, p); },
-    // несколько запросов «всё или ничего» — для жеребьёвки
+
     async tx(list) { await init(); await sql.transaction(list.map(([s, p]) => sql.query(pgText(s), p))); },
   };
 } else {
-  // ---------- Компьютер: файл santa.db ----------
+
   const { DatabaseSync } = require('node:sqlite');
   const file = new DatabaseSync(path.join(__dirname, 'santa.db'));
   file.exec('PRAGMA foreign_keys = ON;' + schema(false));
-  try { file.exec('ALTER TABLE members ADD COLUMN best INTEGER DEFAULT 0'); } catch {} // рекорд в мини-игре: в старой базе колонки ещё нет
-  try { file.exec('ALTER TABLE members ADD COLUMN wish_at BIGINT DEFAULT 0'); } catch {} // когда вишлист меняли после жеребьёвки
-  const prep = new Map(); // готовые запросы храним, чтобы не разбирать SQL каждый раз
+  try { file.exec('ALTER TABLE members ADD COLUMN best INTEGER DEFAULT 0'); } catch {}
+  try { file.exec('ALTER TABLE members ADD COLUMN wish_at BIGINT DEFAULT 0'); } catch {}
+  const prep = new Map();
   const st = s => prep.get(s) || prep.set(s, file.prepare(s)).get(s);
   db = {
     async all(s, p = []) { return st(s).all(...p); },

@@ -7,7 +7,7 @@ const db = require('./db');
 
 const PORT = process.env.PORT || 3000;
 const app = express();
-app.use(express.json({ limit: '2mb' })); // фото в вишлисте — до 4 сжатых картинок
+app.use(express.json({ limit: '2mb' }));
 
 const q = {
   userByName: k => db.get('SELECT * FROM users WHERE name_key = ?', [k]),
@@ -20,12 +20,12 @@ const q = {
                         FROM members m JOIN users u ON u.id = m.user_id WHERE m.room = ? ORDER BY m.joined`, [c]),
   join: (c, u, w) => db.run('INSERT INTO members(room, user_id, wish, joined) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING', [c, u, w, Date.now()]),
   setWish: (w, c, u) => db.run('UPDATE members SET wish = ? WHERE room = ? AND user_id = ?', [w, c, u]),
-  // после жеребьёвки ещё и запоминаем время правки — по нему Санта увидит пометку «Вишлист обновлён»
+
   setWishLate: (w, c, u) => db.run('UPDATE members SET wish = ?, wish_at = ? WHERE room = ? AND user_id = ?', [w, Date.now(), c, u]),
   setStatus: (s, c) => db.run('UPDATE rooms SET status = ? WHERE code = ?', [s, c]),
   pick: (b, c, u) => db.run('UPDATE members SET box = ? WHERE room = ? AND user_id = ? AND box IS NULL', [b, c, u]),
   setGift: (g, c, u) => db.run('UPDATE members SET gift = ? WHERE room = ? AND user_id = ?', [g, c, u]),
-  // рекорд мини-игры: запоминаем, только если новый результат лучше старого
+
   setBest: (b, c, u) => db.run('UPDATE members SET best = ? WHERE room = ? AND user_id = ? AND (best IS NULL OR best < ?)', [b, c, u, b]),
   setReceived: (c, u) => db.run('UPDATE members SET received = 1 WHERE room = ? AND user_id = ?', [c, u]),
   addMsg: (...a) => db.run('INSERT INTO messages(room, santa_id, receiver_id, from_santa, text, created) VALUES(?, ?, ?, ?, ?, ?)', [...a, Date.now()]),
@@ -44,7 +44,6 @@ const h = fn => (req, res, next) => fn(req, res, next).catch(e => {
   res.status(500).json({ error: 'Что-то пошло не так на сервере. Попробуй ещё раз.' });
 });
 
-
 const auth = h(async (req, res, next) => {
   const token = (req.get('authorization') || '').replace(/^Bearer\s+/, '');
   const user = token && await q.session(token);
@@ -54,17 +53,15 @@ const auth = h(async (req, res, next) => {
 });
 
 const clean = (s, max) => String(s ?? '').trim().slice(0, max);
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без 0/O и 1/I, чтобы код не путали
-// ---------- Вишлист-доска ----------
-// В колонке wish лежит JSON-список карточек [{t, url, img}]. Старые вишлисты — просто текст, превращаем его в одну карточку.
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
 const parseWish = s => {
   if (!s) return [];
   if (s[0] === '[') { try { return JSON.parse(s); } catch {} }
   return [{ t: s }];
 };
 const imgHash = d => crypto.createHash('sha256').update(d).digest('hex').slice(0, 16);
-// Проверяем, что прислал браузер: не больше 8 карточек и 4 фото, ссылки только http(s), фото — только картинки до ~200 КБ.
-// Уже сохранённое фото браузер присылает как адрес /api/img/... — находим его по хэшу среди старых карточек.
+
 function cleanWish(raw, old) {
   if (typeof raw === 'string') return clean(raw, 300);
   if (!Array.isArray(raw)) return '';
@@ -85,13 +82,12 @@ function cleanWish(raw, old) {
   }).filter(it => it.t || it.url || it.img);
   return out.length ? JSON.stringify(out) : '';
 }
-// Для браузера: вместо самой картинки отдаём её адрес — так комната, которую сайт опрашивает каждые 2,5 с, остаётся лёгкой
+
 const wishOut = (s, code, uid) => parseWish(s).map((it, i) => ({
   t: it.t || '', url: it.url || '', img: it.img ? `/api/img/${code}/${uid}/${i}?h=${imgHash(it.img)}` : '',
 }));
 
 const newCode = () => Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
-
 
 async function roomView(code, uid) {
   const r = await q.room(code);
@@ -102,11 +98,11 @@ async function roomView(code, uid) {
   if (me && me.box !== null && me.receiver_id) {
     const rc = ms.find(m => m.id === me.receiver_id);
     receiver = { name: rc.name, wish: wishOut(rc.wish, code, rc.id), updated: Number(rc.wish_at) || 0 };
-  
+
     toReceiver = (await q.thread(code, uid, rc.id)).map(m => ({ mine: !!m.from_santa, text: m.text, at: m.created }));
   }
   if (me && r.status !== 'lobby') {
-    const s = ms.find(m => m.receiver_id === uid); 
+    const s = ms.find(m => m.receiver_id === uid);
     if (s) {
       santa = { gift: s.gift };
       fromSanta = (await q.thread(code, s.id, uid)).map(m => ({ mine: !m.from_santa, text: m.text, at: m.created }));
@@ -121,7 +117,6 @@ async function roomView(code, uid) {
     reveal: r.status === 'done' ? ms.map(m => ({ santa: m.name, receiver: ms.find(x => x.id === m.receiver_id)?.name })) : null,
   };
 }
-
 
 app.post('/api/auth', h(async (req, res) => {
   const name = clean(req.body.name, 30), password = String(req.body.password || ''), key = name.toLowerCase();
@@ -146,7 +141,6 @@ app.post('/api/auth', h(async (req, res) => {
 
 app.get('/api/me', auth, (req, res) => res.json({ user: req.user }));
 
-
 app.post('/api/rooms', auth, h(async (req, res) => {
   if (!clean(req.body.budget, 30)) return res.status(400).json({ error: 'Укажи бюджет — так никто его не забудет' });
   let code; do code = newCode(); while (await q.room(code));
@@ -155,7 +149,6 @@ app.post('/api/rooms', auth, h(async (req, res) => {
   await q.join(code, req.user.id, cleanWish(req.body.wish, ''));
   res.json(await roomView(code, req.user.id));
 }));
-
 
 app.get('/api/rooms/:code', auth, h(async (req, res) => {
   const v = await roomView(req.params.code.toUpperCase(), req.user.id);
@@ -179,12 +172,10 @@ app.patch('/api/rooms/:code/me', auth, h(async (req, res) => {
   if (!old) return res.status(403).json({ error: 'Ты не участник этой группы' });
   const wish = cleanWish(req.body.wish, old.wish);
   if (r.status === 'lobby') await q.setWish(wish, code, req.user.id);
-  else if (wish !== old.wish) await q.setWishLate(wish, code, req.user.id); // ничего не поменял — пометку не ставим
+  else if (wish !== old.wish) await q.setWishLate(wish, code, req.user.id);
   res.json(await roomView(code, req.user.id));
 }));
 
-// Фото из вишлиста. Картинку в <img> браузер грузит без токена, поэтому защищаем её хэшем в адресе:
-// угадать его нельзя, а знает его только тот, кому сервер показал этот вишлист.
 app.get('/api/img/:code/:uid/:i', h(async (req, res) => {
   const m = (await q.members(req.params.code.toUpperCase())).find(x => String(x.id) === req.params.uid);
   const img = m && parseWish(m.wish)[Number(req.params.i)]?.img;
@@ -192,7 +183,6 @@ app.get('/api/img/:code/:uid/:i', h(async (req, res) => {
   const [, type, b64] = img.match(/^data:(image\/\w+);base64,(.*)$/);
   res.set('Cache-Control', 'public, max-age=31536000, immutable').type(type).send(Buffer.from(b64, 'base64'));
 }));
-
 
 app.post('/api/rooms/:code/start', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
@@ -202,14 +192,13 @@ app.post('/api/rooms/:code/start', auth, h(async (req, res) => {
   const ids = (await q.members(code)).map(m => m.id);
   if (ids.length < 3) return res.status(400).json({ error: 'Нужно минимум 3 участника' });
   for (let i = ids.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  
+
   await db.tx([
     ...ids.map((id, i) => ['UPDATE members SET receiver_id = ? WHERE room = ? AND user_id = ?', [ids[(i + 1) % ids.length], code, id]]),
     ["UPDATE rooms SET status = 'drawn' WHERE code = ? AND status = 'lobby'", [code]],
   ]);
   res.json(await roomView(code, req.user.id));
 }));
-
 
 app.post('/api/rooms/:code/pick', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
@@ -224,7 +213,6 @@ app.post('/api/rooms/:code/pick', auth, h(async (req, res) => {
   res.json(await roomView(code, req.user.id));
 }));
 
-
 app.post('/api/rooms/:code/gift', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
   const status = req.body.status;
@@ -234,8 +222,6 @@ app.post('/api/rooms/:code/gift', auth, h(async (req, res) => {
   res.json(await roomView(code, req.user.id));
 }));
 
-
-// Раскрыть Сант: организатор жмёт, когда все обменялись подарками
 app.post('/api/rooms/:code/reveal', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
   if (!r || r.status !== 'drawn') return res.status(409).json({ error: 'Сейчас раскрыть нельзя' });
@@ -251,7 +237,6 @@ app.post('/api/rooms/:code/received', auth, h(async (req, res) => {
   if ((await q.members(code)).every(m => m.received)) await q.setStatus('done', code);
   res.json(await roomView(code, req.user.id));
 }));
-
 
 app.post('/api/rooms/:code/messages', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), r = await q.room(code);
@@ -271,8 +256,6 @@ app.post('/api/rooms/:code/messages', auth, h(async (req, res) => {
   res.json(await roomView(code, req.user.id));
 }));
 
-
-// Мини-игра: присылаем очки после партии, сервер хранит лучший результат каждого в группе (рейтинг)
 app.post('/api/rooms/:code/score', auth, h(async (req, res) => {
   const code = req.params.code.toUpperCase(), score = Math.floor(Number(req.body.score));
   if (!Number.isFinite(score) || score < 0 || score > 1e6) return res.status(400).json({ error: 'Странный счёт' });
@@ -288,16 +271,13 @@ app.get('/api/qr', h(async (req, res) => {
   res.type('image/svg+xml').send(await QRCode.toString(text, { type: 'svg', margin: 1, color: { dark: '#2a0d14', light: '#ffffff' } }));
 }));
 
-
 const ips = process.env.VERCEL ? [] : Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 const lanIp = ips.find(a => /^192\.168\./.test(a)) || ips.find(a => /^10\./.test(a)) || ips.find(a => /^172\.(1[6-9]|2\d|3[01])\./.test(a)) || ips[0];
 app.get('/api/config', (req, res) => res.json({ lan: lanIp ? `http://${lanIp}:${PORT}` : null }));
 
-
 app.use(express.static(path.join(__dirname, 'public')));
 
 module.exports = app;
-
 
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
