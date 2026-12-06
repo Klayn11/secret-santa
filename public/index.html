@@ -41,7 +41,13 @@ canvas#sleigh{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;
 .nav{display:flex;gap:26px;font-size:13px;text-transform:uppercase;letter-spacing:.12em;font-weight:600}
 .nav button{background:none;border:0;color:var(--ink);padding:6px;font:inherit;letter-spacing:inherit;cursor:pointer;border-bottom:1.5px solid transparent}
 .nav button:hover{border-bottom-color:var(--red)}
-.user{justify-self:end;display:flex;gap:8px;align-items:center;font-size:14px;border:1.5px solid var(--ink);padding:4px 4px 4px 14px;border-radius:8px;background:var(--card)}
+.tools{justify-self:end;display:flex;align-items:center;gap:10px;min-width:0}
+.music,.help{flex:none;width:38px;height:38px;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);color:var(--red);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+.music svg{width:18px;height:18px}
+.music.off{color:var(--mute);background:var(--paper2)}
+.music:active,.help:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.help{display:none;font:18px 'Yeseva One',serif;color:var(--green)}
+.user{display:flex;min-width:0;gap:8px;align-items:center;font-size:14px;border:1.5px solid var(--ink);padding:4px 4px 4px 14px;border-radius:8px;background:var(--card)}
 .user button{min-height:30px;padding:4px 12px;font-size:13px;background:var(--paper2);color:var(--ink);border:0;border-radius:6px;cursor:pointer}
 .user[hidden]{display:none}
 .bar{padding-left:calc(var(--ww) + 14px);padding-right:calc(var(--ww) + 14px)}
@@ -203,6 +209,20 @@ details.wishdet{max-width:560px}
 .panel details.wishdet{margin-top:0}
 .panel .wishdet .wboard{margin-top:8px}
 .wish dd .wboard{margin-top:6px}
+.excl{width:100%;max-width:440px;margin-top:18px;text-align:left}
+.excl .caption{text-align:center}
+.excl .hint{text-align:center;margin-bottom:10px}
+.exlist{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.exlist li{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--ink);border-radius:8px;padding:8px 8px 8px 14px;box-shadow:2px 2px 0 var(--ink);font-size:15px}
+.exlist span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exlist span+i+span{text-align:right}
+.exlist i,.exform i{font-style:normal;color:var(--red);font-weight:700;flex:none}
+.exlist button{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper2);color:var(--ink);font-size:16px;line-height:1;padding:0;cursor:pointer}
+.exlist button:hover{background:var(--red);color:var(--card)}
+.exform{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.exform select{width:100%;min-height:46px;font:15px Lora,serif;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:0 10px}
+.exform .sec{grid-column:1/-1;min-height:44px}
+#startHint.warn{color:var(--red);font-weight:600}
 .chatform{flex-direction:row;gap:8px;max-width:none}
 .chatform input{min-height:46px;padding:10px 14px}
 .chatform button{flex:none;width:auto;padding:0 18px;min-height:46px}
@@ -282,7 +302,13 @@ body.is3d .side{display:none}
 @media(max-width:820px){
   :root{--ww:52px}
   #view{padding-left:60px;padding-right:60px}
-  .nav{display:none}.bar{grid-template-columns:1fr auto}
+  .nav{display:none}.bar{grid-template-columns:auto 1fr;gap:10px}
+  .help{display:grid}
+  .logo{white-space:nowrap;font-size:18px}
+  .user{padding:3px 3px 3px 10px;font-size:13px}
+  .user span{max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .budget{flex-wrap:wrap;gap:2px 10px}
+  .budget b{font-size:22px}
   .hero{grid-template-columns:minmax(0,1fr)}
   .giant{font-size:clamp(56px,19vw,150px)}
   .globe,.hero-l,.hero-r{grid-column:1;grid-row:auto;justify-self:center}
@@ -292,7 +318,8 @@ body.is3d .side{display:none}
   .pgift{justify-self:center;width:min(340px,100%);margin-left:0}
   .cab{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:600px){#view{padding:96px 56px 50px}.frame{inset:6px}.bar{top:6px;left:6px;right:6px;padding:16px calc(var(--ww) + 8px)}.inline{flex-direction:column}.inline button{width:100%;min-height:50px}.bubble{width:62px;height:62px;left:-8px}.bubble b{font-size:24px}.hero-l p{font-size:24px}}
+@media(max-width:420px){.logo sup{display:none}.logo{font-size:16px}.tools{gap:6px}.music,.help{width:34px;height:34px}.user span{display:none}.user{padding:3px}}
+@media(max-width:600px){#view{padding:96px 56px 50px}.frame{inset:6px}.bar{top:6px;left:6px;right:6px;padding:14px 16px}.inline{flex-direction:column}.inline button{width:100%;min-height:50px}.bubble{width:62px;height:62px;left:-8px}.bubble b{font-size:24px}.hero-l p{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -310,7 +337,7 @@ body.is3d .side{display:none}
 <header class="bar">
   <a class="logo" href="#">Тайный Санта<sup>✻</sup></a>
   <nav class="nav"><button id="navHow">Как это работает</button><button id="navCode">Войти по коду</button></nav>
-  <div class="user" id="user" hidden></div>
+  <div class="tools"><button class="help" id="navHelp" type="button" aria-label="Как это работает">?</button><span id="musicSlot"></span><div class="user" id="user" hidden></div></div>
 </header>
 <main id="view"></main>
 <canvas id="sleigh"></canvas>

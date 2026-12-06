@@ -22,6 +22,7 @@ const q = {
   setWish: (w, c, u) => db.run('UPDATE members SET wish = ? WHERE room = ? AND user_id = ?', [w, c, u]),
 
   setWishLate: (w, c, u) => db.run('UPDATE members SET wish = ?, wish_at = ? WHERE room = ? AND user_id = ?', [w, Date.now(), c, u]),
+  setExcl: (e, c) => db.run('UPDATE rooms SET excl = ? WHERE code = ?', [e, c]),
   setStatus: (s, c) => db.run('UPDATE rooms SET status = ? WHERE code = ?', [s, c]),
   pick: (b, c, u) => db.run('UPDATE members SET box = ? WHERE room = ? AND user_id = ? AND box IS NULL', [b, c, u]),
   setGift: (g, c, u) => db.run('UPDATE members SET gift = ? WHERE room = ? AND user_id = ?', [g, c, u]),
@@ -89,6 +90,34 @@ const wishOut = (s, code, uid) => parseWish(s).map((it, i) => ({
 
 const newCode = () => Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 
+const parseExcl = s => { try { return s ? JSON.parse(s) : []; } catch { return []; } };
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function findCycle(ids, pairs) {
+  const n = ids.length;
+  if (n < 3) return null;
+  const banned = new Set(pairs.map(([a, b]) => a < b ? a + '-' + b : b + '-' + a));
+  const bad = (a, b) => banned.has(a < b ? a + '-' + b : b + '-' + a);
+  let steps = 0;
+  for (let attempt = 0; attempt < 40 && steps < 200000; attempt++) {
+    const path = [shuffle(ids)[0]], used = new Set(path);
+    const dfs = () => {
+      if (++steps > 200000) return false;
+      if (path.length === n) return !bad(path[n - 1], path[0]);
+      const last = path[path.length - 1];
+      for (const x of shuffle(ids)) {
+        if (used.has(x) || bad(last, x)) continue;
+        path.push(x); used.add(x);
+        if (dfs()) return true;
+        path.pop(); used.delete(x);
+      }
+      return false;
+    };
+    if (dfs()) return path;
+  }
+  return null;
+}
+
 async function roomView(code, uid) {
   const r = await q.room(code);
   if (!r) return null;
@@ -111,6 +140,8 @@ async function roomView(code, uid) {
   return {
     code: r.code, title: r.title, budget: r.budget, date: r.date, status: r.status,
     owner: r.owner_name, isOwner: r.owner_id === uid,
+    exclusions: parseExcl(r.excl).filter(([a, b]) => ms.some(m => m.id === a) && ms.some(m => m.id === b)),
+    drawable: r.status === 'lobby' && ms.length >= 3 ? !!findCycle(ms.map(m => m.id), parseExcl(r.excl)) : null,
     members: ms.map(m => ({ id: m.id, name: m.name, hasWish: !!m.wish, box: m.box, received: !!m.received, bought: m.gift !== 'none', best: m.best || 0 })),
     me: me ? { id: me.id, wish: wishOut(me.wish, code, me.id), box: me.box, receiver, santa, toReceiver, fromSanta } : null,
 
@@ -189,14 +220,32 @@ app.post('/api/rooms/:code/start', auth, h(async (req, res) => {
   if (!r) return res.status(404).json({ error: 'Группа не найдена' });
   if (r.owner_id !== req.user.id) return res.status(403).json({ error: 'Начать может только организатор' });
   if (r.status !== 'lobby') return res.status(409).json({ error: 'Жеребьёвка уже прошла' });
-  const ids = (await q.members(code)).map(m => m.id);
-  if (ids.length < 3) return res.status(400).json({ error: 'Нужно минимум 3 участника' });
-  for (let i = ids.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const all = (await q.members(code)).map(m => m.id);
+  if (all.length < 3) return res.status(400).json({ error: 'Нужно минимум 3 участника' });
+  const ids = findCycle(all, parseExcl(r.excl));
+  if (!ids) return res.status(400).json({ error: 'С такими исключениями жеребьёвка невозможна — убери одно из них или позови ещё людей' });
 
   await db.tx([
     ...ids.map((id, i) => ['UPDATE members SET receiver_id = ? WHERE room = ? AND user_id = ?', [ids[(i + 1) % ids.length], code, id]]),
     ["UPDATE rooms SET status = 'drawn' WHERE code = ? AND status = 'lobby'", [code]],
   ]);
+  res.json(await roomView(code, req.user.id));
+}));
+
+app.put('/api/rooms/:code/exclusions', auth, h(async (req, res) => {
+  const code = req.params.code.toUpperCase(), r = await q.room(code);
+  if (!r) return res.status(404).json({ error: 'Группа не найдена' });
+  if (r.owner_id !== req.user.id) return res.status(403).json({ error: 'Исключения задаёт только организатор' });
+  if (r.status !== 'lobby') return res.status(409).json({ error: 'Жеребьёвка уже прошла' });
+  const ids = new Set((await q.members(code)).map(m => m.id)), seen = new Set(), pairs = [];
+  for (const p of Array.isArray(req.body.pairs) ? req.body.pairs.slice(0, 40) : []) {
+    const a = Number(p?.[0]), b = Number(p?.[1]);
+    if (a === b || !ids.has(a) || !ids.has(b)) continue;
+    const k = a < b ? a + '-' + b : b + '-' + a;
+    if (seen.has(k)) continue;
+    seen.add(k); pairs.push([a, b]);
+  }
+  await q.setExcl(pairs.length ? JSON.stringify(pairs) : '', code);
   res.json(await roomView(code, req.user.id));
 }));
 

@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS rooms(
   code TEXT PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id),
-  title TEXT, budget TEXT, date TEXT, status TEXT NOT NULL DEFAULT 'lobby', created BIGINT);
+  title TEXT, budget TEXT, date TEXT, status TEXT NOT NULL DEFAULT 'lobby', created BIGINT, excl TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS members(
   room TEXT NOT NULL REFERENCES rooms(code), user_id INTEGER NOT NULL REFERENCES users(id),
   wish TEXT DEFAULT '', receiver_id INTEGER, box INTEGER, joined BIGINT,
@@ -35,6 +35,7 @@ if (URL) {
     for (const s of schema(true).split(';').map(s => s.trim()).filter(Boolean)) await sql.query(s);
     await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS best INTEGER DEFAULT 0');
     await sql.query('ALTER TABLE members ADD COLUMN IF NOT EXISTS wish_at BIGINT DEFAULT 0');
+    await sql.query("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS excl TEXT DEFAULT ''");
   })();
   db = {
     async all(s, p = []) { await init(); return (await sql.query(pgText(s), p)).map(fix); },
@@ -50,6 +51,7 @@ if (URL) {
   file.exec('PRAGMA foreign_keys = ON;' + schema(false));
   try { file.exec('ALTER TABLE members ADD COLUMN best INTEGER DEFAULT 0'); } catch {}
   try { file.exec('ALTER TABLE members ADD COLUMN wish_at BIGINT DEFAULT 0'); } catch {}
+  try { file.exec("ALTER TABLE rooms ADD COLUMN excl TEXT DEFAULT ''"); } catch {}
   const prep = new Map();
   const st = s => prep.get(s) || prep.set(s, file.prepare(s)).get(s);
   db = {

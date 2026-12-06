@@ -6,6 +6,7 @@ import { openGame, closeGame } from './game.js';
 import { globeSvg, bindGlobe } from './globe.js';
 import { presentSvg, bindPresent } from './present.js';
 import * as Loader from './loader.js';
+import { musicButton } from './music.js';
 import { mountWishEditor, wishViewHtml } from './wishboard.js';
 
 const $ = s => document.querySelector(s);
@@ -111,7 +112,7 @@ function showHow() {
     <ol class="how">
       <li><b>1</b><div><strong>Создай группу</strong><span>Название и бюджет — бюджет видят все, его не забыть.</span></div></li>
       <li><b>2</b><div><strong>Позови друзей</strong><span>По коду, ссылке или QR. Каждый пишет свой вишлист.</span></div></li>
-      <li><b>3</b><div><strong>Жеребьёвка</strong><span>Санта перемешивает имена, каждый выбирает коробку под ёлкой.</span></div></li>
+      <li><b>3</b><div><strong>Жеребьёвка</strong><span>Организатор отмечает, кто не дарит друг другу (например, пары). Санта перемешивает имена, каждый выбирает коробку. Пару видит только даритель.</span></div></li>
       <li><b>4</b><div><strong>Анонимный чат</strong><span>Спроси подопечного про размер или цвет — он не узнает, кто ты.</span></div></li>
       <li><b>5</b><div><strong>Вручение</strong><span>Обмениваетесь подарками. Потом организатор жмёт «Раскрыть» — и все узнают, кто чей Санта.</span></div></li>
     </ol>
@@ -232,7 +233,57 @@ function leaderText() {
 }
 const peopleHtml = (withStatus = false) => room.members.map(m => `<li class="${m.id === room.me.id ? 'me' : ''} ${withStatus && m.received ? 'ok' : ''}">
   ${avatar(m)}${esc(m.name)}${m.id === room.me.id ? ' (ты)' : ''}</li>`).join('');
-const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 участника' : 'Когда все соберутся — жми. Новые войти уже не смогут.');
+const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 участника'
+  : room.drawable === false ? 'С такими исключениями жеребьёвка невозможна: позови ещё людей или убери исключение'
+  : 'Когда все соберутся — жми. Новые войти уже не смогут.');
+const canStart = () => room.members.length >= 3 && room.drawable !== false;
+const nameOf = id => room.members.find(m => m.id === id)?.name || '?';
+const exListHtml = () => room.exclusions.map(([a, b], i) => `<li><span>${esc(nameOf(a))}</span><i>↔</i><span>${esc(nameOf(b))}</span>${room.isOwner ? `<button type="button" data-ex="${i}" aria-label="Убрать исключение">×</button>` : ''}</li>`).join('');
+function exclHtml() {
+  if (!room.isOwner) return room.exclusions.length ? `<div class="excl"><div class="caption">Не дарят друг другу</div><ul class="exlist" id="exList">${exListHtml()}</ul></div>` : '<div class="excl" hidden><ul id="exList"></ul></div>';
+  return `<div class="excl">
+    <div class="caption">Исключения</div>
+    <p class="hint">Кто не должен дарить друг другу — например, муж и жена.</p>
+    <ul class="exlist" id="exList">${exListHtml()}</ul>
+    <div class="exform"><select id="exA" aria-label="Первый участник"></select><i>↔</i><select id="exB" aria-label="Второй участник"></select><button class="sec" id="exAdd" type="button">Добавить</button></div>
+  </div>`;
+}
+function fillSelects() {
+  for (const id of ['#exA', '#exB']) {
+    const el = $(id); if (!el) continue;
+    const v = el.value;
+    el.innerHTML = room.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+    if (v && room.members.some(m => String(m.id) === v)) el.value = v;
+  }
+  if ($('#exA') && $('#exB') && $('#exA').value === $('#exB').value && room.members[1]) $('#exB').value = room.members[1].id;
+}
+async function saveExcl(pairs) {
+  try { room = await api('PUT', `/api/rooms/${room.code}/exclusions`, { pairs }); updateExcl(); }
+  catch (err) { toast(err.message); }
+}
+function updateExcl() {
+  const list = $('#exList'); if (!list) return;
+  list.innerHTML = exListHtml();
+  const box = list.closest('.excl'); if (!room.isOwner && box) box.hidden = !room.exclusions.length;
+  fillSelects();
+  const s = $('#start');
+  if (s) { s.disabled = !canStart(); $('#startHint').textContent = startHint(); $('#startHint').classList.toggle('warn', room.drawable === false); }
+}
+function bindExcl() {
+  fillSelects();
+  const add = $('#exAdd');
+  if (add) add.onclick = () => {
+    const a = Number($('#exA').value), b = Number($('#exB').value);
+    if (a === b) return toast('Выбери двух разных людей');
+    if (room.exclusions.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return toast('Такое исключение уже есть');
+    saveExcl([...room.exclusions, [a, b]]);
+  };
+  $('#exList').onclick = e => {
+    const b = e.target.closest('[data-ex]'); if (!b) return;
+    saveExcl(room.exclusions.filter((_, i) => i !== Number(b.dataset.ex)));
+  };
+  updateExcl();
+}
 
 function lobbyHtml() {
   const link = shareLink(room.code);
@@ -249,12 +300,13 @@ function lobbyHtml() {
     </div>
     <div class="caption">Участники: <span id="count">${room.members.length}</span></div>
     <ul class="people" id="people">${peopleHtml()}</ul>
+    ${exclHtml()}
     <button class="sec playbtn" id="play">Пока ждём — сыграть в «Поймай подарки»</button>
     <p class="hint leader" id="leader">${leaderText()}</p>
     <details class="wishdet"><summary>Мой вишлист (${room.me.wish.length})</summary>
       <div id="wishEd"></div><button id="saveWish" class="sec">Сохранить вишлист</button></details>
     ${room.isOwner
-      ? `<div class="go"><button class="pri" id="start" ${room.members.length < 3 ? 'disabled' : ''}>Начать жеребьёвку</button>
+      ? `<div class="go"><button class="pri" id="start" ${canStart() ? '' : 'disabled'}>Начать жеребьёвку</button>
          <p class="hint" id="startHint">${startHint()}</p></div>`
       : `<div class="wait"><span class="dots"><span></span><span></span><span></span></span>Ждём, когда организатор начнёт</div>`}
   </section>`;
@@ -277,6 +329,7 @@ function bindLobby() {
     }
     catch (err) { toast(err.message); }
   };
+  bindExcl();
   const start = $('#start');
   if (start) start.onclick = async () => {
     start.disabled = true;
@@ -327,7 +380,7 @@ async function refresh(fresh) {
     const bc = $('#bubbleCount');
     if (bc && bc.textContent !== String(room.members.length)) { bc.textContent = room.members.length; const b = bc.parentElement; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     const s = $('#start');
-    if (s) { s.disabled = room.members.length < 3; $('#startHint').textContent = startHint(); }
+    updateExcl();
   }
   if (current === 'draw' && !drawPlaying) updateDrawUI();
   if (current === 'cab') updateCabinet();
@@ -498,6 +551,8 @@ function closeModal() { $('#modal')?.remove(); }
 
 Scene.init($('#scene'), $('#sleigh'), $('#labels'));
 $('#navHow').onclick = showHow;
+$('#navHelp').onclick = showHow;
+$('#musicSlot').replaceWith(musicButton);
 $('#navCode').onclick = () => { location.hash = ''; setTimeout(() => $('#codeIn')?.focus(), 500); };
 config = await api('GET', '/api/config').catch(() => config);
 if (token) await api('GET', '/api/me').then(r => saveAuth(token, r.user)).catch(() => {});
