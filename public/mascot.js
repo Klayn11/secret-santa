@@ -1,6 +1,7 @@
+import { tr } from './i18n.js';
 export const bunnySvg = count => `
 <div class="mascot">
-  <svg viewBox="0 0 320 320" role="img" aria-label="Кролик трясёт подарком">
+  <svg viewBox="0 0 320 320" role="img" aria-label="${tr('Кролик трясёт подарком')}">
     <defs>
       <clipPath id="circ"><circle cx="160" cy="160" r="150"/></clipPath>
     </defs>
@@ -39,5 +40,5 @@ export const bunnySvg = count => `
     </g>
     <circle cx="160" cy="160" r="150" fill="none" stroke="#2b1a12" stroke-width="4"/>
   </svg>
-  <div class="bubble"><b id="bubbleCount">${count}</b><span>в игре</span></div>
+  <div class="bubble"><b id="bubbleCount">${count}</b><span>${tr('в игре')}</span></div>
 </div>`;

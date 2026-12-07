@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 let root, cv, g, W = 0, H = 0, raf = 0, last = 0;
 let st;
 let opts = {};
@@ -22,8 +23,8 @@ export function openGame(o = {}) {
   root = document.createElement('div');
   root.className = 'game';
   root.innerHTML = `
-    <div class="ghud"><span>Очки <b id="gScore">0</b></span><span id="gCombo" class="gcombo"></span>
-      <span id="gLives" class="glives" aria-label="Жизни"></span><button id="gClose" aria-label="Закрыть игру">×</button></div>
+    <div class="ghud"><span>${tr('Очки')} <b id="gScore">0</b></span><span id="gCombo" class="gcombo"></span>
+      <span id="gLives" class="glives" aria-label="${tr('Жизни')}"></span><button id="gClose" aria-label="${tr('Закрыть игру')}">×</button></div>
     <canvas id="gCanvas"></canvas>
     <div class="gpanel" id="gPanel"></div>`;
   document.body.append(root);
@@ -57,10 +58,10 @@ function panel(kind) {
   if (kind === 'none') { p.hidden = true; return; }
   p.hidden = false;
   p.innerHTML = kind === 'start'
-    ? `<h2>Поймай подарки</h2><p>Веди мешок пальцем или мышкой. Подарки, мандарины и игрушки дают очки, а ловля подряд растит комбо и сам мешок.</p>
-       <p class="gbad">Уголь отнимает жизнь, сосулька сбрасывает комбо.</p>${boardHtml()}<button class="pri" id="gGo">Играть</button>`
-    : `<h2>Игра окончена</h2><p class="gbig">${st.score}</p><p>${st.score >= best() && st.score > 0 ? 'Новый рекорд!' : `Рекорд: ${best()}`}</p>
-       ${boardHtml()}<button class="pri" id="gGo">Ещё раз</button>`;
+    ? `<h2>${tr('Поймай подарки')}</h2><p>${tr('Веди мешок пальцем или мышкой. Подарки, мандарины и игрушки дают очки, а ловля подряд растит комбо и сам мешок.')}</p>
+       <p class="gbad">${tr('Уголь отнимает жизнь, сосулька сбрасывает комбо.')}</p>${boardHtml()}<button class="pri" id="gGo">${tr('Играть')}</button>`
+    : `<h2>${tr('Игра окончена')}</h2><p class="gbig">${st.score}</p><p>${st.score >= best() && st.score > 0 ? tr('Новый рекорд!') : tr('Рекорд: {n}', { n: best() })}</p>
+       ${boardHtml()}<button class="pri" id="gGo">${tr('Ещё раз')}</button>`;
   p.querySelector('#gGo').onclick = start;
 }
 
@@ -72,7 +73,7 @@ function start() {
 
 function hud() {
   root.querySelector('#gScore').textContent = st.score;
-  root.querySelector('#gCombo').textContent = st.combo >= 3 ? `комбо ×${st.combo}` : '';
+  root.querySelector('#gCombo').textContent = st.combo >= 3 ? `${tr('комбо')} ×${st.combo}` : '';
   root.querySelector('#gLives').textContent = '♥'.repeat(Math.max(st.lives, 0)) + '♡'.repeat(3 - Math.max(st.lives, 0));
 }
 
@@ -124,12 +125,12 @@ function catchItem(it, sackTop) {
     burst(it.x, sackTop, ['#c9962f', '#b3322b', '#2f5d46'], 12);
   } else if (it.type === 'coal') {
     st.lives--; st.combo = 0; st.shake = 1; st.flash = 1;
-    st.floats.push({ x: it.x, y: sackTop - 10, text: '−1 жизнь', color: '#b3322b', life: 1 });
+    st.floats.push({ x: it.x, y: sackTop - 10, text: tr('−1 жизнь'), color: '#b3322b', life: 1 });
     burst(it.x, sackTop, ['#2b1a12', '#5a4a40'], 14);
     if (st.lives <= 0) gameOver();
   } else {
     st.combo = 0;
-    st.floats.push({ x: it.x, y: sackTop - 10, text: 'комбо сброшено', color: '#2c4a63', life: 1 });
+    st.floats.push({ x: it.x, y: sackTop - 10, text: tr('комбо сброшено'), color: '#2c4a63', life: 1 });
     burst(it.x, sackTop, ['#2c4a63', '#8fb0c8'], 10);
   }
   hud();
@@ -150,10 +151,10 @@ function gameOver() {
 function boardHtml() {
   if (!board) return '';
   const all = board.filter(m => m.best > 0).sort((a, b) => b.best - a.best);
-  if (!all.length) return '<p class="gboard-empty">Рейтинг группы пока пуст — стань первым!</p>';
+  if (!all.length) return `<p class="gboard-empty">${tr('Рейтинг группы пока пуст — стань первым!')}</p>`;
   const row = (m, i) => `<li class="${m.id === opts.meId ? 'me' : ''}"><b>${i + 1}</b><span>${esc(m.name)}</span><i>${m.best}</i></li>`;
   const mine = all.findIndex(m => m.id === opts.meId);
-  return `<div class="gboard"><p class="kicker">Рейтинг группы</p><ol>${all.slice(0, 5).map(row).join('')}${mine >= 5 ? '<li class="gap">…</li>' + row(all[mine], mine) : ''}</ol></div>`;
+  return `<div class="gboard"><p class="kicker">${tr('Рейтинг группы')}</p><ol>${all.slice(0, 5).map(row).join('')}${mine >= 5 ? '<li class="gap">…</li>' + row(all[mine], mine) : ''}</ol></div>`;
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

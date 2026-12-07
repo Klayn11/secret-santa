@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Тайный Санта</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Marck+Script&family=Lora:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Marck+Script&family=Caveat:wght@600&family=Lora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 
 :root{--paper:#f2e6cb;--paper2:#e6d3ab;--card:#fbf4e3;--ink:#2b1a12;--mute:#7a6450;--line:#2b1a1238;
@@ -157,7 +157,7 @@ details .sec,details .pri{margin-top:14px}
 :where(button,.wpic){position:relative}
 button:where(:not(.globe))::after,.wpic::after,.wishdet>summary::before{content:'';position:absolute;inset:-9px;border:14px solid transparent;border-image:url(/fir.svg) 40 round;pointer-events:none}
 .nav button::after,.user button::after,.link::after,.wunpic::after,.wpic::after,.banner button::after{inset:-6px;border-width:9px}
-.music::after,.help::after,.wdel::after,.exlist button::after{inset:-8px;border:0;border-image:none;background:url(/wreath.svg) center/100% 100% no-repeat}
+.music::after,.help::after,.langbtn::after,.wdel::after,.exlist button::after{inset:-8px;border:0;border-image:none;background:url(/wreath.svg) center/100% 100% no-repeat}
 .wdel::after,.exlist button::after{inset:-6px}
 .wait{display:flex;align-items:center;gap:12px;margin-top:24px;color:var(--ink);font-size:16px}
 .dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px;animation:b 1.2s infinite}
@@ -320,9 +320,19 @@ details.wishdet{max-width:560px}
 .side{position:fixed;top:0;bottom:0;z-index:5;pointer-events:none;filter:drop-shadow(4px 5px 0 #2b1a121f)}
 .side-l{left:0}.side-r{right:0}
 body.is3d .side{display:none}
+body:not(.is3d) #labels{display:none}
 .side .bulb{animation:twinkle 2s steps(2,jump-none) infinite}
 @keyframes twinkle{0%,100%{fill:#f2c94c}50%{fill:#fbf0c8}}
 #view{padding-left:calc(var(--ww) + 24px);padding-right:calc(var(--ww) + 24px)}
+.langbox{position:relative;flex:none}
+.langbtn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);color:var(--red);padding:0;font-size:13px;box-shadow:2px 2px 0 var(--ink)}
+.langmenu{position:absolute;top:calc(100% + 16px);left:50%;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;min-width:130px;padding:6px;background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--ink)}
+.langmenu[hidden]{display:none}
+.langmenu button{min-height:42px;padding:6px 14px;background:none;color:var(--ink);border-radius:6px;text-align:left}
+.langmenu button:hover{background:var(--paper2)}
+.langmenu button[aria-pressed=true]{background:var(--red);color:var(--card)}
+.langmenu button::after{display:none}
+:lang(kk) .giant .g1,:lang(kk) .hero-l p{font-family:Caveat,cursive;font-weight:600}
 .tools{gap:18px}.user .myname{max-width:140px}.nav{gap:34px}
 @media(max-width:1120px){.nav{display:none}.bar{grid-template-columns:auto 1fr;gap:10px}.help{display:grid}.hero-l .inline{flex-direction:column}.hero-l .inline button{width:100%}}
 @media(max-width:820px){
@@ -344,7 +354,7 @@ body.is3d .side{display:none}
   .pgift{justify-self:center;width:min(340px,100%);margin-left:0}
   .cab{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:420px){.logo sup{display:none}.logo{font-size:16px}.tools{gap:14px}.music,.help{width:30px;height:30px}.user .myname{display:none}.user{padding:3px}}
+@media(max-width:420px){.logo sup{display:none}.logo{font-size:16px}.tools{gap:14px}.music,.help,.langbtn{width:30px;height:30px}.langbtn{font-size:11px}.user{border:0;background:none}.user button{width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:1.5px solid var(--ink);background:var(--card);font-size:0}.user button::before{content:'↪';font-size:15px}.user button::after{inset:-8px;border:0;border-image:none;background:url(/wreath.svg) center/100% 100% no-repeat}.user .myname{display:none}.user{padding:3px}}
 @media(max-width:600px){#view{padding:96px 56px 50px}.frame{inset:6px}.bar{top:6px;left:6px;right:6px;padding:14px 16px}.inline{flex-direction:column}.inline button{width:100%;min-height:50px}.bubble{width:62px;height:62px;left:-8px}.bubble b{font-size:24px}.hero-l p{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -361,9 +371,9 @@ body.is3d .side{display:none}
 <canvas id="scene"></canvas>
 <div id="labels"></div>
 <header class="bar">
-  <a class="logo" href="#">Тайный Санта<sup>✻</sup></a>
+  <a class="logo" href="#"><span id="logoText">Тайный Санта</span><sup>✻</sup></a>
   <nav class="nav"><button id="navHow">Как это работает</button><button id="navCode">Войти по коду</button></nav>
-  <div class="tools"><button class="help" id="navHelp" type="button" aria-label="Как это работает">?</button><span id="musicSlot"></span><div class="user" id="user" hidden></div></div>
+  <div class="tools"><button class="help" id="navHelp" type="button" aria-label="Как это работает">?</button><div class="langbox"><button class="langbtn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false">РУ</button><div class="langmenu" id="langMenu" hidden></div></div><span id="musicSlot"></span><div class="user" id="user" hidden></div></div>
 </header>
 <main id="view"></main>
 <canvas id="sleigh"></canvas>

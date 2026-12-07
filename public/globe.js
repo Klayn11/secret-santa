@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 const INK = '#2b1a12';
 
 export function globeSvg() {
@@ -10,7 +11,7 @@ export function globeSvg() {
   const stars = [[120, 90], [270, 80], [300, 150], [95, 170], [180, 60], [330, 210]]
     .map(([x, y]) => `<path d="M${x} ${y - 5} L${x + 1.4} ${y - 1.4} L${x + 5} ${y} L${x + 1.4} ${y + 1.4} L${x} ${y + 5} L${x - 1.4} ${y + 1.4} L${x - 5} ${y} L${x - 1.4} ${y - 1.4}Z"/>`).join('');
   return `
-<button class="globe" id="globe" aria-label="Встряхнуть снежный шар">
+<button class="globe" id="globe" aria-label="${tr('Встряхнуть снежный шар')}">
 <svg viewBox="0 0 400 450" aria-hidden="true">
   <defs><clipPath id="ball"><circle cx="200" cy="200" r="168"/></clipPath></defs>
   <ellipse cx="206" cy="432" rx="150" ry="13" fill="url(#dots)"/>

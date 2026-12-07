@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 import * as THREE from 'three';
 
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -370,7 +371,7 @@ export function setPicks(list) {
   labelsEl.innerHTML = '';
   for (const [i, p] of picks) {
     const el = document.createElement('div');
-    el.className = 'lbl' + (p.mine ? ' mine' : ''); el.textContent = p.mine ? 'Твоя' : p.name; el.dataset.box = i;
+    el.className = 'lbl' + (p.mine ? ' mine' : ''); el.textContent = p.mine ? tr('Твоя') : p.name; el.dataset.box = i;
     labelsEl.append(el);
   }
 }

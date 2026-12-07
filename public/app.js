@@ -6,7 +6,8 @@ import { openGame, closeGame } from './game.js';
 import { globeSvg, bindGlobe } from './globe.js';
 import { presentSvg, bindPresent } from './present.js';
 import * as Loader from './loader.js';
-import { musicButton } from './music.js';
+import { tr, plural, dayMonth, lang, LANGS, setLang } from './i18n.js';
+import { musicButton, paint as paintMusic } from './music.js';
 import { mountWishEditor, wishViewHtml } from './wishboard.js';
 
 const $ = s => document.querySelector(s);
@@ -28,7 +29,7 @@ async function api(method, url, body) {
   });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && token && url !== '/api/auth') logout(false);
-  if (!r.ok) throw new Error(data.error || 'Сервер не отвечает');
+  if (!r.ok) throw new Error(tr(data.error || 'Сервер не отвечает'));
   return data;
 }
 
@@ -51,7 +52,7 @@ function renderUser() {
   const el = $('#user');
   el.hidden = !me;
   if (me) {
-    el.innerHTML = `<a href="#my" class="myname" title="Мои группы">${esc(me.name)}</a><button id="logout">Выйти</button>`;
+    el.innerHTML = `<a href="#my" class="myname" title="${tr('Мои группы')}">${esc(me.name)}</a><button id="logout" aria-label="${tr('Выйти')}">${tr('Выйти')}</button>`;
     $('#logout').onclick = () => logout();
   }
 }
@@ -85,19 +86,26 @@ function route() {
   if (h === 'my') return needAuth(screenMy);
   if (h.startsWith('join-')) return needAuth(() => screenJoin(h.slice(5).toUpperCase()));
   if (h.startsWith('room-')) return needAuth(() => screenRoom(h.slice(5).toUpperCase()));
-  screenHome();
+  return screenHome();
 }
-const needAuth = next => (token ? next() : screenAuth(next));
+const needAuth = next => (token ? next() : screenAuth(next, authRegister));
+
+let authRegister = true, wishEditor = null, wishDraft = null;
+function mountWish(items) {
+  wishEditor = mountWishEditor($('#wishEd'), wishDraft || items);
+  wishDraft = null;
+  return wishEditor;
+}
 
 async function screenHome() {
   await show(`<section class="hero">
-    <h1 class="giant"><span class="g1">Тайный </span><span class="g2">Санта</span></h1>
+    <h1 class="giant"><span class="g1">${tr('Тайный')} </span><span class="g2">${tr('Санта')}</span></h1>
     ${globeSvg()}
     <div class="hero-l">
-      <p>Пусть эта небольшая коробка принесёт тебе много поводов для улыбки в новом году</p>
-      <div class="stack"><button class="pri" id="create">Создать группу</button>
-      <button class="sec" id="myBtn">Мои группы</button>
-      <form class="inline" id="codeForm"><input id="codeIn" maxlength="6" placeholder="Код" aria-label="Код группы" autocomplete="off"><button class="sec">Войти</button></form></div>
+      <p>${tr('Пусть эта небольшая коробка принесёт тебе много поводов для улыбки в новом году')}</p>
+      <div class="stack"><button class="pri" id="create">${tr('Создать группу')}</button>
+      <button class="sec" id="myBtn">${tr('Мои группы')}</button>
+      <form class="inline" id="codeForm"><input id="codeIn" maxlength="6" placeholder="${tr('Код')}" aria-label="${tr('Код группы')}" autocomplete="off"><button class="sec">${tr('Войти#код')}</button></form></div>
     </div>
     ${presentSvg()}
   </section>`);
@@ -108,62 +116,63 @@ async function screenHome() {
   $('#codeForm').onsubmit = e => {
     e.preventDefault();
     const c = $('#codeIn').value.trim().toUpperCase();
-    if (c.length < 4) return toast('Введи код из 6 символов');
+    if (c.length < 4) return toast(tr('Введи код из 6 символов'));
     location.hash = 'join-' + c;
   };
 }
 
 function roomState(r) {
-  if (r.status === 'done') return ['done', 'Санты раскрыты'];
-  if (r.status === 'drawn') return r.picked ? ['drawn', 'Жеребьёвка прошла'] : ['act', 'Выбери коробку!'];
-  return ['lobby', 'Ждём участников'];
+  if (r.status === 'done') return ['done', tr('Санты раскрыты')];
+  if (r.status === 'drawn') return r.picked ? ['drawn', tr('Жеребьёвка прошла')] : ['act', tr('Выбери коробку!')];
+  return ['lobby', tr('Ждём участников')];
 }
 
 async function screenMy() {
   let rooms;
   try { ({ rooms } = await api('GET', '/api/my-rooms')); } catch (err) { return screenError(err.message); }
   await show(`<section class="screen wide">
-    <h1>Мои группы</h1>
-    <p class="lead">${rooms.length ? `Привет, ${esc(me.name)}! Ты участвуешь в группах: ${rooms.length}. Нажми на карточку, чтобы открыть.` : 'Ты пока ни в одной группе. Создай свою или войди по коду от друзей.'}</p>
+    <h1>${tr('Мои группы')}</h1>
+    <p class="lead">${rooms.length ? tr('Привет, {name}! Ты участвуешь в группах: {n}. Нажми на карточку, чтобы открыть.', { name: esc(me.name), n: rooms.length }) : tr('Ты пока ни в одной группе. Создай свою или войди по коду от друзей.')}</p>
     ${rooms.length ? `<div class="mygrid">${rooms.map(r => {
       const [cls, label] = roomState(r);
       return `<a class="mycard" href="#room-${esc(r.code)}">
         <span class="mystate ${cls}">${label}</span>
-        <b>${esc(r.title)}</b>
+        <b>${esc(titleOf(r))}</b>
         <span class="mymeta">${r.date ? fmtDate(r.date) + ' · ' : ''}${esc(r.budget)}</span>
-        <span class="mymeta">${r.count} ${plural(r.count, 'участник', 'участника', 'участников')}${r.owner ? ' · ты организатор' : ''}</span>
-        <span class="mycode">код ${esc(r.code)}</span>
+        <span class="mymeta">${r.count} ${plural(r.count, 'участник', 'участника', 'участников')}${r.owner ? ' · ' + tr('ты организатор') : ''}</span>
+        <span class="mycode">${tr('код')} ${esc(r.code)}</span>
       </a>`;
     }).join('')}</div>` : ''}
-    <div class="stack" style="margin-top:26px"><button class="pri" id="create">Создать группу</button><button class="sec" id="home">На главную</button></div>
+    <div class="stack" style="margin-top:26px"><button class="pri" id="create">${tr('Создать группу')}</button><button class="sec" id="home">${tr('На главную')}</button></div>
   </section>`, { top: true });
   $('#create').onclick = () => (location.hash = 'create');
   $('#home').onclick = () => (location.hash = '');
 }
 
 function showHow() {
-  modal(`<h2>Как это работает</h2>
+  modal(`<h2>${tr('Как это работает')}</h2>
     <ol class="how">
-      <li><b>1</b><div><strong>Создай группу</strong><span>Название и бюджет — бюджет видят все, его не забыть.</span></div></li>
-      <li><b>2</b><div><strong>Позови друзей</strong><span>По коду, ссылке или QR. Каждый пишет свой вишлист.</span></div></li>
-      <li><b>3</b><div><strong>Жеребьёвка</strong><span>При желании организатор может отметить, кто не дарит друг другу (например, пары). Санта перемешивает имена, каждый выбирает коробку. Пару видит только даритель.</span></div></li>
-      <li><b>4</b><div><strong>Анонимный чат</strong><span>Спроси подопечного про размер или цвет — он не узнает, кто ты.</span></div></li>
-      <li><b>5</b><div><strong>Вручение</strong><span>Обмениваетесь подарками. Потом организатор жмёт «Раскрыть» — и все узнают, кто чей Санта.</span></div></li>
+      <li><b>1</b><div><strong>${tr('Создай группу')}</strong><span>${tr('Название и бюджет — бюджет видят все, его не забыть.')}</span></div></li>
+      <li><b>2</b><div><strong>${tr('Позови друзей')}</strong><span>${tr('По коду, ссылке или QR. Каждый пишет свой вишлист.')}</span></div></li>
+      <li><b>3</b><div><strong>${tr('Жеребьёвка')}</strong><span>${tr('При желании организатор может отметить, кто не дарит друг другу (например, пары). Санта перемешивает имена, каждый выбирает коробку. Пару видит только даритель.')}</span></div></li>
+      <li><b>4</b><div><strong>${tr('Анонимный чат')}</strong><span>${tr('Спроси подопечного про размер или цвет — он не узнает, кто ты.')}</span></div></li>
+      <li><b>5</b><div><strong>${tr('Вручение')}</strong><span>${tr('Обмениваетесь подарками. Потом организатор жмёт «Раскрыть» — и все узнают, кто чей Санта.')}</span></div></li>
     </ol>
-    <button class="pri" id="ok" style="margin-top:20px">Понятно</button>`);
+    <button class="pri" id="ok" style="margin-top:20px">${tr('Понятно')}</button>`);
 }
 
 async function screenAuth(next, register = true) {
+  authRegister = register;
   await show(`<section class="screen">
-    <h1>${register ? 'Регистрация' : 'Вход'}</h1>
-    <p class="lead">${register ? 'Придумай имя и пароль — по ним будешь входить в игру.' : 'Введи имя и пароль, с которыми регистрировался.'}</p>
+    <h1>${register ? tr('Регистрация') : tr('Вход')}</h1>
+    <p class="lead">${register ? tr('Придумай имя и пароль — по ним будешь входить в игру.') : tr('Введи имя и пароль, с которыми регистрировался.')}</p>
     <form id="authForm">
-      <input id="name" maxlength="30" placeholder="Имя" aria-label="Имя" autocomplete="username" required>
-      <input id="pass" type="password" placeholder="Пароль" aria-label="Пароль" autocomplete="${register ? 'new-password' : 'current-password'}" required>
+      <input id="name" maxlength="30" placeholder="${tr('Имя')}" aria-label="${tr('Имя')}" autocomplete="username" required>
+      <input id="pass" type="password" placeholder="${tr('Пароль')}" aria-label="${tr('Пароль')}" autocomplete="${register ? 'new-password' : 'current-password'}" required>
       <p class="err" id="err" role="alert"></p>
-      <button class="pri" id="go">${register ? 'Создать аккаунт' : 'Войти'}</button>
+      <button class="pri" id="go">${register ? tr('Создать аккаунт') : tr('Войти')}</button>
     </form>
-    <p class="switch">${register ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'} <button class="link" id="sw">${register ? 'Войти' : 'Зарегистрироваться'}</button></p>
+    <p class="switch">${register ? tr('Уже есть аккаунт?') : tr('Ещё нет аккаунта?')} <button class="link" id="sw">${register ? tr('Войти') : tr('Зарегистрироваться')}</button></p>
   </section>`);
   $('#name').focus();
   $('#sw').onclick = () => screenAuth(next, !register);
@@ -173,29 +182,29 @@ async function screenAuth(next, register = true) {
     try {
       const r = await api('POST', '/api/auth', { name: $('#name').value, password: $('#pass').value, mode: register ? 'register' : 'login' });
       saveAuth(r.token, r.user);
-      toast(r.created ? `Аккаунт создан. Привет, ${r.user.name}!` : `С возвращением, ${r.user.name}!`);
+      toast(r.created ? tr('Аккаунт создан. Привет, {name}!', { name: r.user.name }) : tr('С возвращением, {name}!', { name: r.user.name }));
       next();
     } catch (err) { $('#err').textContent = err.message; $('#go').disabled = false; }
   };
 }
 
-const wishBlock = `<div class="wishhead"><b>Мой вишлист</b><span>Добавь желания карточками. Ссылка и фото — по желанию, чтобы Санта точно не перепутал. Увидит только твой Санта.</span></div>
+const wishBlock = () => `<div class="wishhead"><b>${tr('Мой вишлист')}</b><span>${tr('Добавь желания карточками. Ссылка и фото — по желанию, чтобы Санта точно не перепутал. Увидит только твой Санта.')}</span></div>
   <div id="wishEd"></div>`;
 
 async function screenCreate() {
   await show(`<section class="screen">
-    <h1>Новая группа</h1>
-    <p class="lead">Ты организатор: собираешь людей и жмёшь «Начать». Дальше сайт всё сделает сам.</p>
+    <h1>${tr('Новая группа')}</h1>
+    <p class="lead">${tr('Ты организатор: собираешь людей и жмёшь «Начать». Дальше сайт всё сделает сам.')}</p>
     <form id="f">
-      <input id="title" maxlength="60" placeholder="Название, например «Новый год в офисе»" aria-label="Название">
-      <input id="budget" maxlength="30" placeholder="Бюджет подарка, например до 1500 ₽" aria-label="Бюджет" required>
-      <label class="dlabel">Дата обмена подарками<input id="date" type="date" min="${today()}"></label>
-      ${wishBlock}
+      <input id="title" maxlength="60" placeholder="${tr('Название, например «Новый год в офисе»')}" aria-label="${tr('Название')}">
+      <input id="budget" maxlength="30" placeholder="${tr('Бюджет подарка, например до 1500 ₽')}" aria-label="${tr('Бюджет')}" required>
+      <label class="dlabel">${tr('Дата обмена подарками')}<input id="date" type="date" min="${today()}"></label>
+      ${wishBlock()}
       <p class="err" id="err" role="alert"></p>
-      <button class="pri" id="go">Открыть группу</button>
+      <button class="pri" id="go">${tr('Открыть группу')}</button>
     </form>
   </section>`);
-  const wish = mountWishEditor($('#wishEd'));
+  const wish = mountWish([]);
   $('#f').onsubmit = async e => {
     e.preventDefault(); $('#go').disabled = true;
     try {
@@ -209,18 +218,18 @@ async function screenJoin(code) {
   let r;
   try { r = await api('GET', '/api/rooms/' + code); } catch (err) { return screenError(err.message); }
   if (r.me) return location.replace('#room-' + code);
-  if (r.status !== 'lobby') return screenError('В этой группе жеребьёвка уже прошла — войти нельзя.');
+  if (r.status !== 'lobby') return screenError(tr('В этой группе жеребьёвка уже прошла — войти нельзя.'));
   await show(`<section class="screen">
-    <h1>${esc(r.title)}</h1>
+    <h1>${esc(titleOf(r))}</h1>
     ${metaHtml(r)}
-    <p class="lead">Уже внутри: ${r.members.length}. Собери вишлист — его увидит только тот, кто будет дарить тебе подарок.</p>
+    <p class="lead">${tr('Уже внутри: {n}. Собери вишлист — его увидит только тот, кто будет дарить тебе подарок.', { n: r.members.length })}</p>
     <form id="f">
-      ${wishBlock}
+      ${wishBlock()}
       <p class="err" id="err" role="alert"></p>
-      <button class="pri" id="go">Войти в группу</button>
+      <button class="pri" id="go">${tr('Войти в группу')}</button>
     </form>
   </section>`);
-  const wish = mountWishEditor($('#wishEd'));
+  const wish = mountWish([]);
   $('#f').onsubmit = async e => {
     e.preventDefault(); $('#go').disabled = true;
     try { await api('POST', `/api/rooms/${code}/join`, { wish: wish.get() }); location.hash = 'room-' + code; }
@@ -229,8 +238,8 @@ async function screenJoin(code) {
 }
 
 async function screenError(text) {
-  await show(`<section class="screen"><h1>Упс</h1><p class="lead">${esc(text)}</p>
-    <div class="stack"><button class="pri" id="home">На главную</button></div></section>`);
+  await show(`<section class="screen"><h1>${tr('Упс')}</h1><p class="lead">${esc(text)}</p>
+    <div class="stack"><button class="pri" id="home">${tr('На главную')}</button></div></section>`);
   $('#home').onclick = () => (location.hash = '');
 }
 
@@ -246,15 +255,15 @@ async function screenRoom(code) {
 }
 
 const metaHtml = r => `<div class="meta">
-  <span>Организатор: <b>${esc(r.owner)}</b></span>
-  ${r.budget ? `<span>Бюджет: <b>${esc(r.budget)}</b></span>` : ''}
-  ${r.date ? `<span>Обмен: <b>${esc(fmtDate(r.date))}</b></span>` : ''}</div>`;
+  <span>${tr('Организатор')}: <b>${esc(r.owner)}</b></span>
+  ${r.budget ? `<span>${tr('Бюджет')}: <b>${esc(r.budget)}</b></span>` : ''}
+  ${r.date ? `<span>${tr('Обмен')}: <b>${esc(fmtDate(r.date))}</b></span>` : ''}</div>`;
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const fmtDate = d => dayMonth(new Date(d + 'T12:00'));
 const daysLeft = d => Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
-const leftText = d => { const n = daysLeft(d); return n > 1 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : n === 1 ? 'завтра' : n === 0 ? 'сегодня!' : 'уже прошёл'; };
-const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c);
+const leftText = d => { const n = daysLeft(d); return n > 1 ? tr('через {n} {d}', { n, d: plural(n, 'день', 'дня', 'дней') }) : n === 1 ? tr('завтра') : n === 0 ? tr('сегодня!') : tr('уже прошёл'); };
+const titleOf = r => (r.title === 'Тайный Санта' ? tr(r.title) : r.title);
 const shareLink = code => {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   return (local && config.lan ? config.lan : location.origin) + '/#join-' + code;
@@ -263,24 +272,24 @@ const avatar = m => `<span class="av" style="background:${COLORS[m.id % COLORS.l
 
 function leaderText() {
   const top = room.members.filter(m => m.best > 0).sort((a, b) => b.best - a.best)[0];
-  return top ? `★ Рекорд группы: <b>${esc(top.name)}</b> — ${top.best} ${plural(top.best, 'очко', 'очка', 'очков')}` : 'Рекорда пока нет — стань первым!';
+  return top ? `★ ${tr('Рекорд группы')}: <b>${esc(top.name)}</b> — ${top.best} ${plural(top.best, 'очко', 'очка', 'очков')}` : tr('Рекорда пока нет — стань первым!');
 }
 const peopleHtml = (withStatus = false) => room.members.map(m => `<li class="${m.id === room.me.id ? 'me' : ''} ${withStatus && m.received ? 'ok' : ''}">
-  ${avatar(m)}${esc(m.name)}${m.id === room.me.id ? ' (ты)' : ''}</li>`).join('');
-const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 участника'
-  : room.drawable === false ? 'С такими исключениями жеребьёвка невозможна: позови ещё людей или убери исключение'
-  : 'Когда все соберутся — жми. Новые войти уже не смогут.');
+  ${avatar(m)}${esc(m.name)}${m.id === room.me.id ? ` (${tr('ты')})` : ''}</li>`).join('');
+const startHint = () => (room.members.length < 3 ? tr('Нужно минимум 3 участника')
+  : room.drawable === false ? tr('С такими исключениями жеребьёвка невозможна: позови ещё людей или убери исключение')
+  : tr('Когда все соберутся — жми. Новые войти уже не смогут.'));
 const canStart = () => room.members.length >= 3 && room.drawable !== false;
 const nameOf = id => room.members.find(m => m.id === id)?.name || '?';
-const exListHtml = () => room.exclusions.map(([a, b], i) => `<li><span>${esc(nameOf(a))}</span><i>↔</i><span>${esc(nameOf(b))}</span>${room.isOwner ? `<button type="button" data-ex="${i}" aria-label="Убрать исключение">×</button>` : ''}</li>`).join('');
-const wishSumText = () => room.me.wish.length ? `Изменить мой вишлист (${room.me.wish.length})` : 'Заполнить мой вишлист';
-const exSumText = () => room.exclusions.length ? `Кто кому не дарит (${room.exclusions.length})` : 'Кто кому не дарит (необязательно)';
+const exListHtml = () => room.exclusions.map(([a, b], i) => `<li><span>${esc(nameOf(a))}</span><i>↔</i><span>${esc(nameOf(b))}</span>${room.isOwner ? `<button type="button" data-ex="${i}" aria-label="${tr('Убрать исключение')}">×</button>` : ''}</li>`).join('');
+const wishSumText = () => room.me.wish.length ? tr('Изменить мой вишлист ({n})', { n: room.me.wish.length }) : tr('Заполнить мой вишлист');
+const exSumText = () => room.exclusions.length ? tr('Кто кому не дарит ({n})', { n: room.exclusions.length }) : tr('Кто кому не дарит (необязательно)');
 function exclHtml() {
-  if (!room.isOwner) return room.exclusions.length ? `<div class="excl"><div class="caption">Не дарят друг другу</div><ul class="exlist" id="exList">${exListHtml()}</ul></div>` : '<div class="excl" hidden><ul id="exList"></ul></div>';
+  if (!room.isOwner) return room.exclusions.length ? `<div class="excl"><div class="caption">${tr('Не дарят друг другу')}</div><ul class="exlist" id="exList">${exListHtml()}</ul></div>` : '<div class="excl" hidden><ul id="exList"></ul></div>';
   return `<details class="excl" ${room.exclusions.length ? 'open' : ''}><summary id="exSum">${exSumText()}</summary>
-    <p class="hint">Если кто-то не должен дарить друг другу, например муж и жена, добавь их сюда. Если таких нет, просто пропусти.</p>
+    <p class="hint">${tr('Если кто-то не должен дарить друг другу, например муж и жена, добавь их сюда. Если таких нет, просто пропусти.')}</p>
     <ul class="exlist" id="exList">${exListHtml()}</ul>
-    <div class="exform"><select id="exA" aria-label="Первый участник"></select><i>↔</i><select id="exB" aria-label="Второй участник"></select><button class="sec" id="exAdd" type="button">Добавить</button></div>
+    <div class="exform"><select id="exA" aria-label="${tr('Первый участник')}"></select><i>↔</i><select id="exB" aria-label="${tr('Второй участник')}"></select><button class="sec" id="exAdd" type="button">${tr('Добавить')}</button></div>
   </details>`;
 }
 function fillSelects() {
@@ -310,8 +319,8 @@ function bindExcl() {
   const add = $('#exAdd');
   if (add) add.onclick = () => {
     const a = Number($('#exA').value), b = Number($('#exB').value);
-    if (a === b) return toast('Выбери двух разных людей');
-    if (room.exclusions.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return toast('Такое исключение уже есть');
+    if (a === b) return toast(tr('Выбери двух разных людей'));
+    if (room.exclusions.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) return toast(tr('Такое исключение уже есть'));
     saveExcl([...room.exclusions, [a, b]]);
   };
   $('#exList').onclick = e => {
@@ -325,26 +334,26 @@ function lobbyHtml() {
   const link = shareLink(room.code);
   return `<section class="screen wide">
     ${bunnySvg(room.members.length)}
-    <h1>${esc(room.title)}</h1>
+    <h1>${esc(titleOf(room))}</h1>
     ${metaHtml(room)}
-    <div class="caption">Код группы</div>
-    <div class="tiles" aria-label="Код группы ${esc(room.code)}">${[...room.code].map(c => `<span class="tile">${esc(c)}</span>`).join('')}</div>
+    <div class="caption">${tr('Код группы')}</div>
+    <div class="tiles" aria-label="${tr('Код группы')} ${esc(room.code)}">${[...room.code].map(c => `<span class="tile">${esc(c)}</span>`).join('')}</div>
     <div class="invite">
-      <img src="/api/qr?text=${encodeURIComponent(link)}" alt="QR-код приглашения">
-      <div class="stack" style="width:auto;align-items:flex-start"><button class="sec" id="copy">Скопировать ссылку</button>
-      <p class="hint" style="text-align:left">Друзья наводят камеру телефона<br>на QR и сразу попадают в группу</p></div>
+      <img src="/api/qr?text=${encodeURIComponent(link)}" alt="${tr('QR-код приглашения')}">
+      <div class="stack" style="width:auto;align-items:flex-start"><button class="sec" id="copy">${tr('Скопировать ссылку')}</button>
+      <p class="hint" style="text-align:left">${tr('Друзья наводят камеру телефона<br>на QR и сразу попадают в группу')}</p></div>
     </div>
-    <div class="caption">Участники: <span id="count">${room.members.length}</span></div>
+    <div class="caption">${tr('Участники')}: <span id="count">${room.members.length}</span></div>
     <ul class="people" id="people">${peopleHtml()}</ul>
     ${exclHtml()}
-    <button class="sec playbtn" id="play">Пока ждём — сыграть в «Поймай подарки»</button>
+    <button class="sec playbtn" id="play">${tr('Пока ждём — сыграть в «Поймай подарки»')}</button>
     <p class="hint leader" id="leader">${leaderText()}</p>
     <details class="wishdet"><summary>${wishSumText()}</summary>
-      <div id="wishEd"></div><button id="saveWish" class="pri">Сохранить вишлист</button></details>
+      <div id="wishEd"></div><button id="saveWish" class="pri">${tr('Сохранить вишлист')}</button></details>
     ${room.isOwner
-      ? `<div class="go"><button class="pri" id="start" ${canStart() ? '' : 'disabled'}>Начать жеребьёвку</button>
+      ? `<div class="go"><button class="pri" id="start" ${canStart() ? '' : 'disabled'}>${tr('Начать жеребьёвку')}</button>
          <p class="hint" id="startHint">${startHint()}</p></div>`
-      : `<div class="wait"><span class="dots"><span></span><span></span><span></span></span>Ждём, когда организатор начнёт</div>`}
+      : `<div class="wait"><span class="dots"><span></span><span></span><span></span></span>${tr('Ждём, когда организатор начнёт')}</div>`}
   </section>`;
 }
 
@@ -356,12 +365,12 @@ function bindLobby() {
     board: () => room.members,
     submit: async score => { room = await api('POST', `/api/rooms/${room.code}/score`, { score }); return room.members; },
   });
-  const wish = mountWishEditor($('#wishEd'), room.me.wish);
+  const wish = mountWish(room.me.wish);
   $('#saveWish').onclick = async () => {
     try {
       room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: wish.get() });
       $('.wishdet summary').textContent = wishSumText();
-      toast('Вишлист сохранён');
+      toast(tr('Вишлист сохранён'));
     }
     catch (err) { toast(err.message); }
   };
@@ -376,12 +385,12 @@ function bindLobby() {
 
 async function copyText(text) {
   if (navigator.share && matchMedia('(pointer:coarse)').matches) {
-    try { await navigator.share({ title: 'Тайный Санта', text: 'Заходи в нашу игру Тайный Санта:', url: text }); return; } catch {}
+    try { await navigator.share({ title: tr('Тайный Санта'), text: tr('Заходи в нашу игру Тайный Санта:'), url: text }); return; } catch {}
   }
-  try { await navigator.clipboard.writeText(text); toast('Ссылка скопирована'); }
+  try { await navigator.clipboard.writeText(text); toast(tr('Ссылка скопирована')); }
   catch {
     const i = document.createElement('input'); i.value = text; document.body.append(i); i.select();
-    document.execCommand('copy'); i.remove(); toast('Ссылка скопирована');
+    document.execCommand('copy'); i.remove(); toast(tr('Ссылка скопирована'));
   }
 }
 
@@ -426,7 +435,7 @@ async function enterDraw() {
   closeGame();
   current = 'draw';
   const n = room.members.length, seenKey = 'ss-seen-' + room.code;
-  await show(`<div class="banner big" id="banner">Санта перемешивает имена…</div>`, { mode: 'draw', top: true });
+  await show(`<div class="banner big" id="banner">${tr('Санта перемешивает имена…')}</div>`, { mode: 'draw', top: true });
   if (!localStorage.getItem(seenKey)) {
     drawPlaying = true;
     await Scene.playDraw(n);
@@ -442,16 +451,16 @@ function updateDrawUI() {
   const b = $('#banner'); if (!b) return;
   b.className = 'banner';
   b.innerHTML = room.me.box === null
-    ? `<span>Выбери любую коробку под ёлкой · взяли ${picked} из ${room.members.length}</span>`
-    : `<span>Взяли ${picked} из ${room.members.length}</span><button id="mine">Мой подопечный</button><button id="toCab">К подарку →</button>`;
+    ? `<span>${tr('Выбери любую коробку под ёлкой · взяли {a} из {b}', { a: picked, b: room.members.length })}</span>`
+    : `<span>${tr('Взяли {a} из {b}', { a: picked, b: room.members.length })}</span><button id="mine">${tr('Мой подопечный')}</button><button id="toCab">${tr('К подарку →')}</button>`;
   const m = $('#mine'); if (m) m.onclick = showResult;
   const c = $('#toCab'); if (c) c.onclick = screenCabinet;
 }
 
 Scene.onBoxClick(async i => {
   if (!room || room.status !== 'drawn' || drawPlaying) return;
-  if (room.me.box !== null) return i === room.me.box ? showResult() : toast('Ты уже выбрал свою коробку');
-  if (room.members.some(m => m.box === i)) return toast('Эту коробку уже взяли — выбери другую');
+  if (room.me.box !== null) return i === room.me.box ? showResult() : toast(tr('Ты уже выбрал свою коробку'));
+  if (room.members.some(m => m.box === i)) return toast(tr('Эту коробку уже взяли — выбери другую'));
   try {
     room = await api('POST', `/api/rooms/${room.code}/pick`, { box: i });
     await Scene.openBox(i);
@@ -462,14 +471,14 @@ Scene.onBoxClick(async i => {
 
 function showResult() {
   const r = room.me.receiver; if (!r) return;
-  modal(`<div class="hint">Ты Тайный Санта для</div>
+  modal(`<div class="hint">${tr('Ты Тайный Санта для')}</div>
     <div class="who">${esc(r.name)}</div>
     <dl class="wish">
-      <dt>Вишлист</dt><dd>${wishViewHtml(r.wish, 'Вишлист пустой — спроси в анонимном чате')}</dd>
-      <dt>Бюджет</dt><dd>${esc(room.budget)}</dd>
-      ${room.date ? `<dt>Дата обмена</dt><dd>${esc(fmtDate(room.date))}, ${leftText(room.date)}</dd>` : ''}
+      <dt>${tr('Вишлист')}</dt><dd>${wishViewHtml(r.wish, tr('Вишлист пустой — спроси в анонимном чате'))}</dd>
+      <dt>${tr('Бюджет')}</dt><dd>${esc(room.budget)}</dd>
+      ${room.date ? `<dt>${tr('Дата обмена')}</dt><dd>${esc(fmtDate(room.date))}, ${leftText(room.date)}</dd>` : ''}
     </dl>
-    <button class="pri" id="ok">Дальше — к подарку</button>`, () => { if (current === 'draw') screenCabinet(); });
+    <button class="pri" id="ok">${tr('Дальше — к подарку')}</button>`, () => { if (current === 'draw') screenCabinet(); });
 }
 
 const chatHtml = (list, empty) => list.length ? list.map(m => `<div class="msg ${m.mine ? 'mine' : ''}">${esc(m.text)}</div>`).join('') : `<p class="hint">${empty}</p>`;
@@ -479,49 +488,49 @@ async function screenCabinet() {
   current = 'cab';
   const r = room.me.receiver;
   await show(`<section class="screen wide">
-    <h1>${esc(room.title)}</h1>
+    <h1>${esc(titleOf(room))}</h1>
     ${metaHtml(room)}
     <div class="cab">
       <div class="panel">
-        <div class="kicker">Ты даришь подарок</div>
+        <div class="kicker">${tr('Ты даришь подарок')}</div>
         <h3>${esc(r.name)}</h3>
         <div id="rWish"></div>
-        <div class="budget">Бюджет<b>${esc(room.budget)}</b></div>
-        ${room.date ? `<div class="budget">Обмен ${leftText(room.date)}<b>${esc(fmtDate(room.date))}</b></div>` : ''}
-        <div class="kicker">Анонимный чат с ${esc(r.name)}</div>
+        <div class="budget">${tr('Бюджет')}<b>${esc(room.budget)}</b></div>
+        ${room.date ? `<div class="budget">${tr('Обмен')} ${leftText(room.date)}<b>${esc(fmtDate(room.date))}</b></div>` : ''}
+        <div class="kicker">${tr('Анонимный чат с {name}', { name: esc(r.name) })}</div>
         <div class="chat" id="chatR"></div>
-        <form class="chatform" id="formR"><input id="inR" maxlength="500" placeholder="Например: какой у тебя размер?" aria-label="Сообщение подопечному"><button class="pri" aria-label="Отправить">→</button></form>
+        <form class="chatform" id="formR"><input id="inR" maxlength="500" placeholder="${tr('Например: какой у тебя размер?')}" aria-label="${tr('Сообщение подопечному')}"><button class="pri" aria-label="${tr('Отправить')}">→</button></form>
       </div>
       <div class="panel">
-        <div class="kicker">Тебе дарит</div>
-        <h3>Тайный Санта</h3>
+        <div class="kicker">${tr('Тебе дарит')}</div>
+        <h3>${tr('Тайный Санта')}</h3>
         <details class="wishdet"><summary>${wishSumText()}</summary>
-          <div id="wishEd"></div><button id="saveWish" class="pri">Сохранить вишлист</button>
-          <p class="hint">Санта увидит изменения сразу, с пометкой «Вишлист обновлён».</p></details>
-        <div class="kicker">Чат с твоим Сантой</div>
+          <div id="wishEd"></div><button id="saveWish" class="pri">${tr('Сохранить вишлист')}</button>
+          <p class="hint">${tr('Санта увидит изменения сразу, с пометкой «Вишлист обновлён».')}</p></details>
+        <div class="kicker">${tr('Чат с твоим Сантой')}</div>
         <div class="chat" id="chatS"></div>
-        <form class="chatform" id="formS"><input id="inS" maxlength="500" placeholder="Ответь Санте" aria-label="Сообщение Санте"><button class="pri" aria-label="Отправить">→</button></form>
+        <form class="chatform" id="formS"><input id="inS" maxlength="500" placeholder="${tr('Ответь Санте')}" aria-label="${tr('Сообщение Санте')}"><button class="pri" aria-label="${tr('Отправить')}">→</button></form>
         <p class="hint">${room.isOwner
-          ? 'Ты не знаешь, кто твой Санта. Когда все обменяются подарками — раскрой имена кнопкой ниже.'
-          : 'Ты не знаешь, кто твой Санта. Имена раскроет организатор после обмена подарками.'}</p>
+          ? tr('Ты не знаешь, кто твой Санта. Когда все обменяются подарками — раскрой имена кнопкой ниже.')
+          : tr('Ты не знаешь, кто твой Санта. Имена раскроет организатор после обмена подарками.')}</p>
       </div>
     </div>
-    ${room.isOwner ? `<button class="pri" id="reveal" style="max-width:440px;margin-top:26px">Раскрыть всех Сант</button>` : ''}
+    ${room.isOwner ? `<button class="pri" id="reveal" style="max-width:440px;margin-top:26px">${tr('Раскрыть всех Сант')}</button>` : ''}
     <ul class="people" id="people"></ul>
-    <button class="sec" id="tree" style="max-width:440px;margin-top:20px">Посмотреть ёлку</button>
+    <button class="sec" id="tree" style="max-width:440px;margin-top:20px">${tr('Посмотреть ёлку')}</button>
   </section>`);
   wishSeen = Number(localStorage.getItem('wseen-' + room.code) || 0);
   wishKey = '';
   updateCabinet();
-  const myWish = mountWishEditor($('#wishEd'), room.me.wish);
+  const myWish = mountWish(room.me.wish);
   $('#saveWish').onclick = async () => {
-    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: myWish.get() }); $('.wishdet summary').textContent = wishSumText(); toast('Вишлист сохранён — Санта его уже видит'); }
+    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: myWish.get() }); $('.wishdet summary').textContent = wishSumText(); toast(tr('Вишлист сохранён — Санта его уже видит')); }
     catch (err) { toast(err.message); }
   };
   $('#tree').onclick = enterDraw;
   const rv = $('#reveal');
   if (rv) rv.onclick = async () => {
-    if (!confirm('Раскрыть, кто чей Санта? Это увидят все участники, отменить нельзя.')) return;
+    if (!confirm(tr('Раскрыть, кто чей Санта? Это увидят все участники, отменить нельзя.'))) return;
     try { room = await api('POST', `/api/rooms/${room.code}/reveal`); screenReveal(); } catch (err) { toast(err.message); }
   };
   $('#formR').onsubmit = e => sendMsg(e, 'receiver', '#inR');
@@ -529,16 +538,16 @@ async function screenCabinet() {
 }
 
 let wishSeen = 0, wishKey = '';
-const fmtWhen = t => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const fmtWhen = t => { const d = new Date(t); return `${dayMonth(d)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function renderReceiverWish() {
   const r = room.me.receiver, el = $('#rWish');
   const key = JSON.stringify([r.wish, r.updated]);
   if (!el || key === wishKey) return;
   const fresh = r.updated > wishSeen;
-  if (wishKey && fresh) toast(`${r.name} обновил(а) вишлист`);
+  if (wishKey && fresh) toast(tr('{name} обновил(а) вишлист', { name: r.name }));
   wishKey = key;
-  el.innerHTML = (r.updated ? `<div class="wnew ${fresh ? 'fresh' : ''}">✎ Вишлист обновлён · ${fmtWhen(r.updated)}</div>` : '')
-    + wishViewHtml(r.wish, 'Вишлист пустой — спроси в чате ниже');
+  el.innerHTML = (r.updated ? `<div class="wnew ${fresh ? 'fresh' : ''}">✎ ${tr('Вишлист обновлён')} · ${fmtWhen(r.updated)}</div>` : '')
+    + wishViewHtml(r.wish, tr('Вишлист пустой — спроси в чате ниже'));
   if (r.updated) localStorage.setItem('wseen-' + room.code, r.updated);
 }
 
@@ -546,7 +555,7 @@ function updateCabinet() {
   if (!$('#chatR')) return;
   const m = room.me;
   renderReceiverWish();
-  for (const [id, list, empty] of [['#chatR', m.toReceiver, 'Пока тихо. Спроси что-нибудь — подопечный увидит «Тайный Санта».'], ['#chatS', m.fromSanta, 'Санта ещё ничего не писал.']]) {
+  for (const [id, list, empty] of [['#chatR', m.toReceiver, tr('Пока тихо. Спроси что-нибудь — подопечный увидит «Тайный Санта».')], ['#chatS', m.fromSanta, tr('Санта ещё ничего не писал.')]]) {
     const el = $(id), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     el.innerHTML = chatHtml(list, empty);
     if (atBottom) el.scrollTop = el.scrollHeight;
@@ -566,10 +575,10 @@ async function screenReveal() {
   current = 'reveal';
   await show(`<section class="screen wide">
     ${globeSvg()}
-    <h1>Санты раскрыты</h1>
-    <p class="lead">Вот кто был чьим Тайным Сантой в группе «${esc(room.title)}». С праздником!</p>
-    <ul class="pairs">${room.reveal.map((p, i) => `<li style="animation-delay:${i * 0.12}s"><b>${esc(p.santa)}</b><span>дарил(а)</span><b>${esc(p.receiver)}</b></li>`).join('')}</ul>
-    <div class="stack" style="margin-top:24px"><button class="pri" id="again">Создать новую группу</button></div>
+    <h1>${tr('Санты раскрыты')}</h1>
+    <p class="lead">${tr('Вот кто был чьим Тайным Сантой в группе «{title}». С праздником!', { title: esc(titleOf(room)) })}</p>
+    <ul class="pairs">${room.reveal.map((p, i) => `<li style="animation-delay:${i * 0.12}s"><b>${esc(p.santa)}</b><span>${tr('дарил(а)')}</span><b>${esc(p.receiver)}</b></li>`).join('')}</ul>
+    <div class="stack" style="margin-top:24px"><button class="pri" id="again">${tr('Создать новую группу')}</button></div>
   </section>`);
   bindGlobe();
   $('#again').onclick = () => (location.hash = 'create');
@@ -589,6 +598,41 @@ Scene.init($('#scene'), $('#sleigh'), $('#labels'));
 $('#navHow').onclick = showHow;
 $('#navHelp').onclick = showHow;
 $('#musicSlot').replaceWith(musicButton);
+
+function paintStatic() {
+  document.title = tr('Тайный Санта');
+  $('#logoText').textContent = tr('Тайный Санта');
+  $('#navHow').textContent = tr('Как это работает');
+  $('#navCode').textContent = tr('Войти по коду');
+  $('#navHelp').setAttribute('aria-label', tr('Как это работает'));
+  $('#langBtn').textContent = LANGS.find(l => l[0] === lang)[1];
+  $('#langBtn').setAttribute('aria-label', tr('Язык'));
+  $('#langMenu').innerHTML = LANGS.map(l => `<button type="button" data-lang="${l[0]}" lang="${l[0]}" aria-pressed="${l[0] === lang}">${l[2]}</button>`).join('');
+  paintMusic();
+  renderUser();
+}
+const toggleLang = open => { $('#langMenu').hidden = !open; $('#langBtn').setAttribute('aria-expanded', String(open)); };
+let switching = false;
+async function changeLang(next) {
+  toggleLang(false);
+  if (next === lang || drawPlaying || switching) return;
+  switching = true;
+  const fields = [...view.querySelectorAll('input[id],select[id]')].map(el => [el.id, el.value]);
+  const opened = [...view.querySelectorAll('details')].map(el => el.open);
+  wishDraft = $('#wishEd') && wishEditor ? wishEditor.get() : null;
+  setLang(next);
+  paintStatic();
+  try {
+    await (current === 'draw' ? enterDraw() : route());
+    for (const [id, value] of fields) { const el = document.getElementById(id); if (el) el.value = value; }
+    view.querySelectorAll('details').forEach((el, i) => { if (i in opened) el.open = opened[i]; });
+  } finally { wishDraft = null; switching = false; }
+}
+$('#langBtn').onclick = () => toggleLang($('#langMenu').hidden);
+$('#langMenu').onclick = e => { const b = e.target.closest('[data-lang]'); if (b) changeLang(b.dataset.lang); };
+document.addEventListener('click', e => { if (!e.target.closest('.langbox')) toggleLang(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleLang(false); });
+paintStatic();
 $('#navCode').onclick = () => { location.hash = ''; setTimeout(() => $('#codeIn')?.focus(), 500); };
 config = await api('GET', '/api/config').catch(() => config);
 if (token) await api('GET', '/api/me').then(r => saveAuth(token, r.user)).catch(() => {});

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 const KEY = 'ss-music';
 const VOLUME = 0.35;
 let ctx = null, gain = null, src = null, buffer = null, bytes = null, playing = false;
@@ -6,11 +7,11 @@ let wanted = localStorage.getItem(KEY) !== 'off';
 const btn = document.createElement('button');
 btn.className = 'music';
 btn.type = 'button';
-const paint = () => {
+export const paint = () => {
   btn.classList.toggle('off', !wanted);
   btn.setAttribute('aria-pressed', String(wanted));
-  btn.setAttribute('aria-label', wanted ? 'Выключить музыку' : 'Включить музыку');
-  btn.title = wanted ? 'Выключить музыку' : 'Включить музыку';
+  btn.setAttribute('aria-label', wanted ? tr('Выключить музыку') : tr('Включить музыку'));
+  btn.title = wanted ? tr('Выключить музыку') : tr('Включить музыку');
   btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/>${wanted ? '' : '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'}</svg>`;
 };
 paint();

@@ -1,7 +1,8 @@
+import { tr } from './i18n.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const MAX_ITEMS = 8, MAX_PHOTOS = 4;
 const tilt = i => [-1.6, 1.2, -0.6, 1.8, -1.2, 0.8, -1.9, 1.4][i % 8];
-const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'ссылка'; } };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return tr('ссылка'); } };
 
 async function shrink(file) {
   const img = await createImageBitmap(file);
@@ -30,14 +31,14 @@ export function mountWishEditor(el, items = []) {
     const photos = list.filter(x => x.img).length;
     el.innerHTML = `<div class="wboard edit">${list.map((it, i) => `
       <div class="wcard" style="--r:${tilt(i)}deg" data-i="${i}">
-        <button type="button" class="wdel" data-del="${i}" aria-label="Удалить желание">×</button>
+        <button type="button" class="wdel" data-del="${i}" aria-label="${tr('Удалить желание')}">×</button>
         ${it.img
-          ? `<div class="wphoto"><img src="${esc(it.img)}" alt=""><button type="button" class="wunpic" data-unpic="${i}">убрать фото</button></div>`
-          : `<label class="wpic ${photos >= MAX_PHOTOS ? 'off' : ''}">＋ фото<input type="file" accept="image/*" data-pic="${i}" ${photos >= MAX_PHOTOS ? 'disabled' : ''} hidden></label>`}
-        <textarea data-t="${i}" maxlength="120" rows="2" placeholder="Что хочешь?">${esc(it.t)}</textarea>
-        <input data-url="${i}" type="url" maxlength="500" placeholder="Ссылка (необяз.)" value="${esc(it.url)}">
+          ? `<div class="wphoto"><img src="${esc(it.img)}" alt=""><button type="button" class="wunpic" data-unpic="${i}">${tr('убрать фото')}</button></div>`
+          : `<label class="wpic ${photos >= MAX_PHOTOS ? 'off' : ''}">＋ ${tr('фото')}<input type="file" accept="image/*" data-pic="${i}" ${photos >= MAX_PHOTOS ? 'disabled' : ''} hidden></label>`}
+        <textarea data-t="${i}" maxlength="120" rows="2" placeholder="${tr('Что хочешь?')}">${esc(it.t)}</textarea>
+        <input data-url="${i}" type="url" maxlength="500" placeholder="${tr('Ссылка (необяз.)')}" value="${esc(it.url)}">
       </div>`).join('')}
-      ${list.length < MAX_ITEMS ? `<button type="button" class="wcard wadd" id="wadd">＋<span>Добавить желание</span></button>` : ''}
+      ${list.length < MAX_ITEMS ? `<button type="button" class="wcard wadd" id="wadd">＋<span>${tr('Добавить желание')}</span></button>` : ''}
     </div>`;
   };
 
@@ -49,7 +50,7 @@ export function mountWishEditor(el, items = []) {
   el.addEventListener('change', async e => {
     const i = e.target.dataset.pic, file = e.target.files?.[0];
     if (i === undefined || !file) return;
-    try { list[i].img = await shrink(file); } catch { alert('Не получилось открыть это фото'); }
+    try { list[i].img = await shrink(file); } catch { alert(tr('Не получилось открыть это фото')); }
     render();
   });
   el.addEventListener('click', e => {

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 const f = n => n.toFixed(1);
 const K = 0.32;
 
@@ -64,7 +65,7 @@ export function presentSvg() {
   const side = box({ ox: 240, oy: 212, w: 26, h: 34, c: WHITE, r: R_GREEN });
   const front = box({ ox: 108, oy: 226, w: 20, h: 24, c: GOLD, r: R_GREEN });
   return `
-<div class="hero-r pgift" id="heroGift" role="img" aria-label="Горка подарков">
+<div class="hero-r pgift" id="heroGift" role="img" aria-label="${tr('Горка подарков')}">
   <svg viewBox="0 0 280 232">
     <ellipse cx="146" cy="212" rx="136" ry="13" fill="url(#dots)"/>
     ${blue.s}
