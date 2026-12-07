@@ -155,7 +155,7 @@ details .sec,details .pri{margin-top:14px}
 .wishdet>summary:focus-visible{outline:2px dashed var(--red);outline-offset:8px}
 .wishdet>summary::after{color:var(--card)}
 :where(button,.wpic){position:relative}
-button:not(.globe)::after,.wpic::after,.wishdet>summary::before{content:'';position:absolute;inset:-9px;border:14px solid transparent;border-image:url(/fir.svg) 40 round;pointer-events:none}
+button:where(:not(.globe))::after,.wpic::after,.wishdet>summary::before{content:'';position:absolute;inset:-9px;border:14px solid transparent;border-image:url(/fir.svg) 40 round;pointer-events:none}
 .nav button::after,.user button::after,.link::after,.wunpic::after,.wpic::after,.banner button::after{inset:-6px;border-width:9px}
 .music::after,.help::after,.wdel::after,.exlist button::after{inset:-8px;border:0;border-image:none;background:url(/wreath.svg) center/100% 100% no-repeat}
 .wdel::after,.exlist button::after{inset:-6px}
