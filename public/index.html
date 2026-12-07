@@ -147,6 +147,8 @@ button:focus-visible{outline:2px dashed var(--red);outline-offset:4px}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
 details{width:100%;max-width:440px;margin-top:16px}
 summary{cursor:pointer;color:var(--mute);min-height:40px;display:flex;align-items:center;justify-content:center;font-size:15px}
+summary::after{content:'▾';margin-left:8px;color:var(--red);transition:transform .2s}
+details[open]>summary::after{transform:rotate(180deg)}
 details .sec{margin-top:10px}
 .wait{display:flex;align-items:center;gap:12px;margin-top:24px;color:var(--ink);font-size:16px}
 .dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px;animation:b 1.2s infinite}

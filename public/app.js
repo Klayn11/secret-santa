@@ -146,7 +146,7 @@ function showHow() {
     <ol class="how">
       <li><b>1</b><div><strong>Создай группу</strong><span>Название и бюджет — бюджет видят все, его не забыть.</span></div></li>
       <li><b>2</b><div><strong>Позови друзей</strong><span>По коду, ссылке или QR. Каждый пишет свой вишлист.</span></div></li>
-      <li><b>3</b><div><strong>Жеребьёвка</strong><span>Организатор отмечает, кто не дарит друг другу (например, пары). Санта перемешивает имена, каждый выбирает коробку. Пару видит только даритель.</span></div></li>
+      <li><b>3</b><div><strong>Жеребьёвка</strong><span>При желании организатор может отметить, кто не дарит друг другу (например, пары). Санта перемешивает имена, каждый выбирает коробку. Пару видит только даритель.</span></div></li>
       <li><b>4</b><div><strong>Анонимный чат</strong><span>Спроси подопечного про размер или цвет — он не узнает, кто ты.</span></div></li>
       <li><b>5</b><div><strong>Вручение</strong><span>Обмениваетесь подарками. Потом организатор жмёт «Раскрыть» — и все узнают, кто чей Санта.</span></div></li>
     </ol>
@@ -273,14 +273,14 @@ const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 
 const canStart = () => room.members.length >= 3 && room.drawable !== false;
 const nameOf = id => room.members.find(m => m.id === id)?.name || '?';
 const exListHtml = () => room.exclusions.map(([a, b], i) => `<li><span>${esc(nameOf(a))}</span><i>↔</i><span>${esc(nameOf(b))}</span>${room.isOwner ? `<button type="button" data-ex="${i}" aria-label="Убрать исключение">×</button>` : ''}</li>`).join('');
+const exSumText = () => room.exclusions.length ? `Кто кому не дарит (${room.exclusions.length})` : 'Кто кому не дарит (необязательно)';
 function exclHtml() {
   if (!room.isOwner) return room.exclusions.length ? `<div class="excl"><div class="caption">Не дарят друг другу</div><ul class="exlist" id="exList">${exListHtml()}</ul></div>` : '<div class="excl" hidden><ul id="exList"></ul></div>';
-  return `<div class="excl">
-    <div class="caption">Исключения</div>
-    <p class="hint">Кто не должен дарить друг другу — например, муж и жена.</p>
+  return `<details class="excl" ${room.exclusions.length ? 'open' : ''}><summary id="exSum">${exSumText()}</summary>
+    <p class="hint">Если кто-то не должен дарить друг другу, например муж и жена, добавь их сюда. Если таких нет, просто пропусти.</p>
     <ul class="exlist" id="exList">${exListHtml()}</ul>
     <div class="exform"><select id="exA" aria-label="Первый участник"></select><i>↔</i><select id="exB" aria-label="Второй участник"></select><button class="sec" id="exAdd" type="button">Добавить</button></div>
-  </div>`;
+  </details>`;
 }
 function fillSelects() {
   for (const id of ['#exA', '#exB']) {
@@ -298,6 +298,7 @@ async function saveExcl(pairs) {
 function updateExcl() {
   const list = $('#exList'); if (!list) return;
   list.innerHTML = exListHtml();
+  if ($('#exSum')) $('#exSum').textContent = exSumText();
   const box = list.closest('.excl'); if (!room.isOwner && box) box.hidden = !room.exclusions.length;
   fillSelects();
   const s = $('#start');
