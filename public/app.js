@@ -273,6 +273,7 @@ const startHint = () => (room.members.length < 3 ? 'Нужно минимум 3 
 const canStart = () => room.members.length >= 3 && room.drawable !== false;
 const nameOf = id => room.members.find(m => m.id === id)?.name || '?';
 const exListHtml = () => room.exclusions.map(([a, b], i) => `<li><span>${esc(nameOf(a))}</span><i>↔</i><span>${esc(nameOf(b))}</span>${room.isOwner ? `<button type="button" data-ex="${i}" aria-label="Убрать исключение">×</button>` : ''}</li>`).join('');
+const wishSumText = () => room.me.wish.length ? `Изменить мой вишлист (${room.me.wish.length})` : 'Заполнить мой вишлист';
 const exSumText = () => room.exclusions.length ? `Кто кому не дарит (${room.exclusions.length})` : 'Кто кому не дарит (необязательно)';
 function exclHtml() {
   if (!room.isOwner) return room.exclusions.length ? `<div class="excl"><div class="caption">Не дарят друг другу</div><ul class="exlist" id="exList">${exListHtml()}</ul></div>` : '<div class="excl" hidden><ul id="exList"></ul></div>';
@@ -338,8 +339,8 @@ function lobbyHtml() {
     ${exclHtml()}
     <button class="sec playbtn" id="play">Пока ждём — сыграть в «Поймай подарки»</button>
     <p class="hint leader" id="leader">${leaderText()}</p>
-    <details class="wishdet"><summary>Мой вишлист (${room.me.wish.length})</summary>
-      <div id="wishEd"></div><button id="saveWish" class="sec">Сохранить вишлист</button></details>
+    <details class="wishdet"><summary>${wishSumText()}</summary>
+      <div id="wishEd"></div><button id="saveWish" class="pri">Сохранить вишлист</button></details>
     ${room.isOwner
       ? `<div class="go"><button class="pri" id="start" ${canStart() ? '' : 'disabled'}>Начать жеребьёвку</button>
          <p class="hint" id="startHint">${startHint()}</p></div>`
@@ -359,7 +360,7 @@ function bindLobby() {
   $('#saveWish').onclick = async () => {
     try {
       room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: wish.get() });
-      $('.wishdet summary').textContent = `Мой вишлист (${room.me.wish.length})`;
+      $('.wishdet summary').textContent = wishSumText();
       toast('Вишлист сохранён');
     }
     catch (err) { toast(err.message); }
@@ -494,8 +495,8 @@ async function screenCabinet() {
       <div class="panel">
         <div class="kicker">Тебе дарит</div>
         <h3>Тайный Санта</h3>
-        <details class="wishdet"><summary>Мой вишлист — можно поменять</summary>
-          <div id="wishEd"></div><button id="saveWish" class="sec">Сохранить вишлист</button>
+        <details class="wishdet"><summary>${wishSumText()}</summary>
+          <div id="wishEd"></div><button id="saveWish" class="pri">Сохранить вишлист</button>
           <p class="hint">Санта увидит изменения сразу, с пометкой «Вишлист обновлён».</p></details>
         <div class="kicker">Чат с твоим Сантой</div>
         <div class="chat" id="chatS"></div>
@@ -514,7 +515,7 @@ async function screenCabinet() {
   updateCabinet();
   const myWish = mountWishEditor($('#wishEd'), room.me.wish);
   $('#saveWish').onclick = async () => {
-    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: myWish.get() }); toast('Вишлист сохранён — Санта его уже видит'); }
+    try { room = await api('PATCH', `/api/rooms/${room.code}/me`, { wish: myWish.get() }); $('.wishdet summary').textContent = wishSumText(); toast('Вишлист сохранён — Санта его уже видит'); }
     catch (err) { toast(err.message); }
   };
   $('#tree').onclick = enterDraw;
